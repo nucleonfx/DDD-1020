@@ -1,0 +1,25 @@
+# builds
+build*/
+CMakeUserPresets.json
+engine_test
+*.exe
+*.obj
+*.pdb
+
+# editors and operating systems
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# private things that never belong in this repo
+.env*
+*.pem
+*.p12
+*.pfx
+.claude/
+CLAUDE.md
+AGENTS.md
+notes/

@@ -1,0 +1,81 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LABEL: ${{ github.ref_type == 'tag' && github.ref_name || 'test-build' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the audio engine
+        run: g++ -std=c++17 -O2 -o engine_test test/engine_test.cpp && ./engine_test
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --target DDD1020_VST3 --parallel
+      - name: Collect the plugin and its documents
+        shell: bash
+        run: |
+          mkdir package
+          cp -r build/DDD1020_artefacts/Release/VST3/*.vst3 package/
+          cp LICENSE THIRD_PARTY_NOTICES.md docs/INSTALL.txt docs/DDD-1020_Manual.pdf package/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DDD-1020-Windows
+          path: package/
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (Apple silicon and Intel)
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+      - name: Build
+        run: cmake --build build --target DDD1020_VST3 DDD1020_AU --parallel
+      - name: Collect the plugins and their documents
+        run: |
+          mkdir package
+          cp -R build/DDD1020_artefacts/Release/VST3/*.vst3 build/DDD1020_artefacts/Release/AU/*.component package/
+          cp LICENSE THIRD_PARTY_NOTICES.md docs/INSTALL.txt docs/DDD-1020_Manual.pdf package/
+          cd package && zip -r -y "../DDD-1020-$LABEL-macOS.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DDD-1020-macOS
+          path: "DDD-1020-*-macOS.zip"
+
+  # A tag such as v1.0 also makes a draft release with both downloads. Nobody sees it until you publish it.
+  release:
+    if: github.ref_type == 'tag'
+    needs: [test, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd "downloads/DDD-1020-Windows" && zip -r "../../DDD-1020-$LABEL-Windows.zip" .)
+          mv downloads/DDD-1020-macOS/*.zip .
+          gh release create "$LABEL" --draft --verify-tag --title "DDD-1020 $LABEL" --notes-file docs/RELEASE_NOTES.md ./DDD-1020-*.zip
