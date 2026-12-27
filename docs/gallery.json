@@ -6,7 +6,7 @@
   "signed": false,
   "manual": "docs/DDD-1020_Manual.pdf",
   "notes": [
-    "Tested on Windows. Earlier versions on macOS ran fine.",
+    "V1.0 tested on Windows, in Reaper. Previous versions ran on macOS without problems.",
     "Inspired by the KORG SDD-1200, without any affiliation with KORG Inc. KORG and SDD-1200 are trademarks of KORG Inc."
   ],
   "plugins": [
