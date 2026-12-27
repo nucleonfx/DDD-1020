@@ -68,12 +68,12 @@ AI tools wrote part of the code and documentation, under my direction.
 
 ## Licence
 
-Copyright (C) 2026 Rutger Ockhorst (NucleonFX). Free software under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`), without any warranty. You may use, change and share it. If you share it, changed or not, you must also offer the source code under the same licence.
+Copyright (C) 2026 Rutger Ockhorst (Nucleon FX). Free software under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`), without any warranty. You may use, change and share it. If you share it, changed or not, you must also offer the source code under the same licence.
 
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the parts by others.
 
 ## Credits
 
-Modelled by Rutger @ NucleonFX. Made with [JUCE](https://juce.com).
+Modelled by Rutger @ Nucleon FX. Made with [JUCE](https://juce.com).
 
 KORG and SDD-1200 are trademarks of KORG Inc. This project is not affiliated with or endorsed by KORG Inc. VST is a registered trademark of Steinberg Media Technologies GmbH.
