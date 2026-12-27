@@ -1,13 +1,13 @@
 # The DDD-1020 audio engine
 
-Plain C++17 without JUCE, in two headers. Copy both to use the sound in another project (under the AGPLv3).
+The DSP of DDD-1020 is plain C++17 with no JUCE dependency, in two headers. Copy both to use the sound in another project (under the AGPLv3).
 
 | File | What it holds |
 |---|---|
-| `Source/DelayEngine.h` | Two delay units (A, B), routing, LFOs, ducker, meters |
-| `Source/DialMapping.h` | What the dials mean: level, feedback, LFO rate, range x factor, note sync, ratios, tap tempo |
+| `Source/DelayEngine.h` | The engine: two delay units (A, B), routing, LFOs, ducker, Vintage / Modern characters, meters |
+| `Source/DialMapping.h` | Dial-to-value mappings (level, feedback tapers, LFO rate, delay range x factor, note sync, ratio keys, tap tempo) |
 
-`Source/Presets.h` holds the factory presets. Everything is in `namespace delay`.
+`Presets.h` holds the factory presets of this plugin only. Everything above is in `namespace delay`.
 
 ## Using it
 
@@ -15,7 +15,7 @@ Plain C++17 without JUCE, in two headers. Copy both to use the sound in another 
 #include "DelayEngine.h"
 #include "DialMapping.h"
 
-delay::Engine engine;                          // construct on the message thread: builds the quantiser table (a few ms, once)
+delay::Engine engine;                          // construct on the message thread: builds the sinc and quantiser tables (a few ms, once)
 
 void prepareToPlay (double fs, int)  { engine.prepare (fs); }   // allocates the delay memory (about 8 s per unit)
 void reset()                         { engine.reset(); }        // clears echoes and filter states, no allocation
@@ -40,9 +40,11 @@ Run the plugin's audio callback with denormals flushed (`juce::ScopedNoDenormals
 | `routing` | `Parallel`, `Serial`, `CrossFeedback`, `OpenFeedback` | `defaultTaps (routing, l, r, c)` gives the usual output taps |
 | `tapL`, `tapR`, `tapC` | what each output plays: `TapOff`, `TapAMixPlus`, `TapAMixMinus`, `TapBMixPlus`, `TapBMixMinus`, `TapADirect`, `TapBDirect`, `TapAEffect`, `TapBEffect`; C is added to both sides at -3 dB | |
 | `modMode` | `Separate`, `InPhase`, `OutPhase` (B runs on A's LFO) | |
+| `mode` | `Vintage` or `Modern`; call `reset()` when it changes (DDD-1020 fades out, resets, fades in) | |
 | `duckAmount` | 0..1 | `percent * 0.01` |
 | `duckThreshDb` | dB, -60..0 | |
 | `duckReleaseMs` | ms, 20..2000 | |
+| `clockHz` | leave at 0 (an unused converter-clock option) | |
 
 `delay::UnitParams`:
 
@@ -50,11 +52,11 @@ Run the plugin's audio callback with denormals flushed (`juce::ScopedNoDenormals
 |---|---|---|
 | `inputGain` | linear | `levelGain (dial)`: 7 = unity, 4 dB per step |
 | `delayMs` | 0.5..4000 ms | `resolveDelayMs (range, factorDial, sync, bpm)`, or `ratioDelayMs (aMs, choice)` for a B that follows A |
-| `clockFactor` | delay / range, 0.25..1 (sets the bandwidth and the centre of the modulation) | `clockFactorFor (delayMs, range)` |
-| `feedback` | -1.1..+1.1 | `feedbackFromDial (dial)`: the measured S-curve |
+| `clockFactor` | delay / range, 0.25..1 (Vintage bandwidth and modulation centre) | `clockFactorFor (delayMs, range)` |
+| `feedback` | -1.1..+1.1 | `feedbackFromDial (dial, vintage)`: the measured S-taper in Vintage, linear in Modern |
 | `filter` | -1 (low cut) .. 0 (off) .. +1 (high cut) | `dial * 0.1` |
 | `modAmount` | 0..1 | `modAmountFromDial (dial)` |
-| `modRateHz` | Hz | `modRateFromDial (dial)` |
+| `modRateHz` | Hz | `modRateFromDial (dial, vintage)` |
 | `direct`, `effect` | linear | `dial * 0.1` |
 
 For a condensed plugin, fix the controls you leave out at sensible values (for example `routing = Parallel`, `modMode = Separate`, B mirrored from A), and keep the mapping functions for the ones you show, so the dials feel the same as in DDD-1020.
@@ -63,11 +65,11 @@ For a condensed plugin, fix the controls you leave out at sensible values (for e
 
 - `prepare()` allocates; call it from `prepareToPlay` only.
 - `setParams()`, `process()`, `reset()` and `meters()` do not allocate or lock; call them on the audio thread.
-- The lookup table is built when the first `Engine` is constructed (thread-safe static initialisation).
+- The lookup tables are built when the first `Engine` is constructed (thread-safe static initialisation).
 
-## What the numbers are based on
+## What the Vintage numbers are based on
 
-They come from recordings of one SDD-1200 and from its LFO circuit. The engine reproduces the measured behaviour, not the individual components.
+They come from recordings of one SDD-1200 and from its LFO circuit. Vintage reproduces the measured behaviour, not the individual components.
 
 | Area | Behaviour |
 |---|---|
@@ -93,5 +95,17 @@ The fit reproduces all nine measured positions within 1 dB at 100 Hz / 1 kHz / 1
 
 ### Left out on purpose
 
-- **Tolerances of that one unit.** The LFOs of its two halves differ by about 70 % at the same dial position, and its delay times are 4 % long. The plugin uses the owner's manual's numbers.
+- **Tolerances of that one unit.** The LFOs of its two halves differ by about 70 % at the same dial position, and its delay times are 4 % long. The engine uses the owner's manual's numbers.
 - **The Hold / Trigger jack** (sampling).
+
+## Checking that the sound stays the same
+
+- `test/engine_test.cpp`: 136 behaviour checks (delay times, tapers, filter shapes, modulation, noise, clipping, routings, presets).
+  `g++ -std=c++17 -O2 -o engine_test test/engine_test.cpp && ./engine_test`
+- `test/compare_engine.cpp`: runs every factory preset in both characters at 44.1, 48 and 96 kHz, static and with moving dials, through
+  this engine and the plain reference engine (`test/ref/DelayEngineRef.h`) and compares every output sample and meter value bit for bit.
+  It also measures the CPU cost of both. `./compare_engine ftz` repeats the comparison with denormals flushed; `./compare_engine quantall`
+  checks the Vintage quantiser lookup against the original formula for all 2^32 float bit patterns.
+  `g++ -std=c++17 -O2 -o compare_engine test/compare_engine.cpp && ./compare_engine`
+
+If you change the sound on purpose, the comparison stops being bit-identical: update the reference copy when you accept the change.

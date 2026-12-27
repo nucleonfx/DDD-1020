@@ -6,7 +6,7 @@
   "signed": false,
   "manual": "docs/DDD-1020_Manual.pdf",
   "notes": [
-    "V1.0 tested on Windows, in Reaper. Previous versions ran on macOS without problems.",
+    "V1.1 tested on Windows, in Reaper. Earlier versions ran on macOS without problems.",
     "Inspired by the KORG SDD-1200, without any affiliation with KORG Inc. KORG and SDD-1200 are trademarks of KORG Inc."
   ],
   "plugins": [
@@ -14,14 +14,14 @@
       "order": 10,
       "name": "DDD-1020",
       "file": "DDD-1020 Dual Delay",
-      "description": "Two-channel digital delay with the grit of a mid-1980s rack unit.",
-      "about": "Two delay units with four routings, from parallel to ping-pong, plus modulation for wide chorus and flanging. Comes with 23 factory presets. Dynamic Delay turns the echoes down while you play. Hot signals distort, as on the hardware: turn the input level down until the top lamp only just lights on your loudest notes.",
+      "description": "Two-channel digital delay with two characters: mid-1980s grit or a clean modern sound.",
+      "about": "Two delay units with four routings, from parallel to ping-pong, plus modulation for wide chorus and flanging. Switch between Vintage, with the grit of a mid-1980s rack unit, and Modern, with the same controls and a clean sound. Comes with 23 factory presets. Dynamic Delay turns the echoes down while you play. Hot signals distort in Vintage, as on the hardware: turn the input level down until the top lamp only just lights on your loudest notes.",
       "tags": [
         "delay",
         "vintage",
         "modulation"
       ],
-      "picture": "docs/DDD-1020_window.jpg",
+      "picture": "docs/gallery/ddd-1020-windows.jpg",
       "thumbnail": "docs/gallery/ddd-1020.png"
     }
   ]

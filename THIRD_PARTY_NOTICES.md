@@ -1,6 +1,6 @@
 # Third-party notices
 
-DDD-1020 is copyright (C) 2026 Rutger Ockhorst (NucleonFX) and licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`, see `LICENSE`). It is built with the parts below. The source code of JUCE and of everything it bundles is in the [JUCE repository, version 8.0.18](https://github.com/juce-framework/JUCE/tree/8.0.18-security).
+DDD-1020 is copyright (C) 2026 Rutger Ockhorst (Nucleon FX) and licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`, see `LICENSE`). It is built with the parts below. The source code of JUCE and of everything it bundles is in the [JUCE repository, version 8.0.18](https://github.com/juce-framework/JUCE/tree/8.0.18-security).
 
 | Part | Used for | Licence |
 |---|---|---|
@@ -13,7 +13,7 @@ DDD-1020 is copyright (C) 2026 Rutger Ockhorst (NucleonFX) and licensed under th
 | Independent JPEG Group's software | Pictures | IJG licence |
 | zlib, Jean-loup Gailly and Mark Adler | Compression | zlib licence |
 
-The lettering in the panel pictures and the manual is set in [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). No font file is part of the plugin.
+The lettering in the panel pictures and the manual is set in [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). No font file is part of the plugin. The Skin Designer loads Inter and [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (SIL Open Font License 1.1) from Google Fonts when you open it with an internet connection.
 
 ## Trademarks
 

@@ -1,0 +1,1590 @@
+<title>DDD-1020 Skin Designer v5</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: live faceplate preview on the left, a control column on the right, then the knob gallery and starting looks. */
+:root {
+  --bg: #eceae6; --surface: #f7f6f3; --fg: #1c1d20; --muted: #5d6068; --line: #cfccc5;
+  --accent: #b86a00; --accent-fg: #ffffff; --sel: #b86a00; --field: #ffffff;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171a; --surface: #202226; --fg: #eceae4; --muted: #a2a5ad; --line: #34363c;
+    --accent: #ffa21f; --accent-fg: #1a1204; --sel: #ffa21f; --field: #15161a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16171a; --surface: #202226; --fg: #eceae4; --muted: #a2a5ad; --line: #34363c;
+  --accent: #ffa21f; --accent-fg: #1a1204; --sel: #ffa21f; --field: #15161a; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  line-height: 1.5;
+}
+main { max-width: 1880px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: 1.5rem; line-height: 1.1; }
+h3 { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+p { margin: 0; max-width: 65ch; color: var(--muted); }
+.app { height: max(660px, calc(100dvh - 32px)); display: grid; grid-template-rows: auto minmax(0, 1fr) var(--dock); gap: 10px; --dock: clamp(300px, 40vh, 420px); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 0 2px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 0; min-width: 0; display: flex; }
+.stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; min-height: 0; }
+.dock { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
+.tabs button { flex: 0 0 auto; min-width: 110px; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 9px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
+.tabpanel { padding: 14px 18px; flex: 1; min-height: 0; overflow: auto hidden; columns: 290px; column-gap: 32px; column-fill: auto; }
+.tabpanel[hidden] { display: none !important; }
+.tabpanel > .group { break-inside: avoid; margin-bottom: 16px; }
+.tabpanel.cols4 { display: grid; columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; overflow: auto; }
+.tabpanel.cols4 > .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tabpanel.cols3 { display: grid; columns: auto; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px; overflow: auto; }
+.tabpanel.cols3 > .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tabpanel.single { columns: auto; display: flex; flex-direction: column; overflow: auto; }
+@media (max-width: 1100px) and (min-width: 901px) { .tabpanel.cols4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .app { height: auto; display: flex; flex-direction: column; --dock: auto; }
+  .stage { position: sticky; top: 0; z-index: 10; padding: 6px; }
+  .stage canvas { height: auto; }
+  .dock { overflow: visible; }
+  .tabpanel { columns: auto; overflow: visible; }
+  .tabpanel.cols4 { display: grid; columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; overflow: auto; }
+.tabpanel.cols4 > .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tabpanel.cols3 { grid-template-columns: minmax(0, 1fr); }
+  .tabs button { min-width: 0; flex: 1; }
+}
+.group { display: flex; flex-direction: column; gap: 8px; }
+.seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { flex: 1; font: inherit; font-size: 0.82rem; font-weight: 500; padding: 7px 4px; border: 0; background: var(--field); color: var(--fg); cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.seg button:focus-visible, .chip:focus-visible, .sw:focus-visible, .btn:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px rgba(0,0,0,.18); }
+.sw[aria-pressed="true"] { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel), inset 0 0 0 2px rgba(0,0,0,.18); }
+.picker { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
+.picker input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--field); cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 0.8rem; padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); color: var(--fg); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+.sl { display: grid; grid-template-columns: 1fr 38px; align-items: center; gap: 2px 8px; font-size: 0.82rem; }
+.sl label { grid-column: 1 / -1; color: var(--fg); }
+.sl input[type=range] { width: 100%; accent-color: var(--accent); }
+.sl output { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; font-size: 0.78rem; }
+select { font: inherit; font-size: 0.85rem; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--fg); width: 100%; }
+.btn { font: inherit; font-size: 0.82rem; font-weight: 600; padding: 7px 12px; border-radius: 5px; border: 1px solid var(--line); background: var(--field); color: var(--fg); cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+
+.dial-ctl { display: flex; margin-top: 4px; align-items: center; gap: 12px; font-size: 0.85rem; color: var(--muted); }
+.dial-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.dial-ctl output { font-variant-numeric: tabular-nums; width: 2.5em; color: var(--fg); }
+.knob-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.look-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1300px) { .look-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .look-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .knob-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.fine { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.card {
+  appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px;
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+}
+.card:hover { border-color: var(--muted); }
+.card:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+.card[aria-checked="true"] { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel); }
+.card canvas { display: block; width: 100%; height: auto; border-radius: 3px; }
+.knob-card canvas { background: #26282d; }
+.cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 0.78rem; line-height: 1.3; }
+.knob-card { flex-direction: row; align-items: center; gap: 8px; padding: 5px 7px; }
+.knob-card canvas { width: 54px; flex: none; }
+.knob-card .cap { flex-direction: column; gap: 0; }
+.cap small { display: none; }
+.look-grid .cap { flex-direction: column; gap: 0; }
+.look-grid .card { padding: 5px; gap: 4px; }
+.cap b { font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; color: var(--accent); flex: none; }
+.cap span { color: var(--fg); font-weight: 500; min-width: 0; }
+.cap small { flex-basis: 100%; color: var(--muted); font-size: 0.72rem; }
+.note { font-size: 0.85rem; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+textarea { width: 100%; flex: 1; min-height: 120px; margin-top: 10px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 10px; resize: vertical; }
+
+.pickbar { margin-left: auto; }
+.pickbar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.pick { font-size: 0.88rem; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.pick em { font-style: normal; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.pick strong { font-weight: 600; }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
+.copy { margin-left: auto; font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 4px; padding: 8px 14px; }
+.copy:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+</style>
+<main class="app">
+  <header class="top">
+    <h1>DDD-1020 Skin Designer v5</h1>
+    <div class="pickbar"><div>
+      <div class="pick"><em>Editing</em><div class="seg" id="segEdit"></div></div>
+      <div class="pick"><em>Look</em><strong id="pickL"></strong></div>
+      <div class="pick"><em>Knob</em><strong id="pickK"></strong></div>
+      <div class="pick"><em>Panel</em><span class="dot" id="pickDot"></span><strong id="pickP"></strong></div>
+      <div class="pick"><em>Condition</em><strong id="pickC"></strong></div>
+      <div class="pick"><em>Accent</em><span class="dot" id="pickAcc"></span><strong id="pickA"></strong></div>
+      <button class="copy" id="copyBtn" type="button">Copy description</button>
+      <button class="copy" id="dlBtn" type="button">Download skin.json</button>
+    </div></div>
+  </header>
+  <section class="stage" aria-label="Live preview"><canvas id="preview" role="img" aria-label="Preview of the DDD-1020 front panel"></canvas></section>
+  <section class="dock">
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" aria-selected="true" data-tab="surface">Surface and wear</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="colours">Colours</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="knobs">Knobs</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="parts">Plates and controls</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="looks">Presets</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="export">Export</button>
+    </div>
+
+    <div class="tabpanel cols4" id="tab-surface" role="tabpanel">
+      <div class="stack">
+        <div class="group"><h3>Editing</h3><div class="seg" id="segTarget"></div><p class="hint" id="targetTitle"></p>
+          <button type="button" class="chip" id="copyToFrame">Copy panel surface to frame</button></div>
+        <div class="group"><h3>Smooth finish</h3><div class="seg" id="segSmooth"></div></div>
+      </div>
+      <div class="stack">
+        <div class="group"><h3>Material finish</h3><div class="seg" id="segMat"></div><p class="hint" id="finishHint"></p></div>
+        <div class="group"><h3>Condition</h3><div class="chips" id="condChips"></div></div>
+      </div>
+      <div class="stack"><div class="group"><h3>Wear</h3>
+        <div class="sl"><label for="w_scratches">Scratches</label><input type="range" id="w_scratches" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="w_edge">Edge wear</label><input type="range" id="w_edge" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="w_smudge">Smudges</label><input type="range" id="w_smudge" min="0" max="100"><output></output></div></div></div>
+      <div class="stack"><div class="group"><h3>Ageing</h3>
+        <div class="sl"><label for="w_oxid">Oxidation</label><input type="range" id="w_oxid" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="w_patina">Patina</label><input type="range" id="w_patina" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="w_damage">Damage</label><input type="range" id="w_damage" min="0" max="100"><output></output></div>
+        <label class="picker">Patina type <select id="patinaType"><option value="verdigris">Verdigris</option><option value="rust">Rust</option><option value="yellowed">Yellowed</option></select></label>
+        <button type="button" class="chip" id="reroll">Re-roll wear pattern</button></div></div>
+    </div>
+
+    <div class="tabpanel cols4" id="tab-colours" role="tabpanel" hidden>
+      <div class="stack"><div class="group"><h3>Colour of the selected surface</h3><div class="swatches" id="swColor"></div><label class="picker">Custom <input type="color" id="pkColor" aria-label="Custom surface colour"></label>
+        <p class="hint">Choose Panels or Frame on the Surface and wear tab.</p></div></div>
+      <div class="stack"><div class="group"><h3>Accent (lit parts, lamps, selected positions)</h3><div class="swatches" id="swAccent"></div><label class="picker">Custom <input type="color" id="pkAccent" aria-label="Custom accent colour"></label></div></div>
+      <div class="stack"><div class="group"><h3>Text and lines</h3><div class="swatches" id="swInk"></div><label class="picker">Custom <input type="color" id="pkInk" aria-label="Custom text colour"></label></div>
+        <div class="group"><div class="sl"><label for="s_glow">Lamp, meter and lit-key glow</label><input type="range" id="s_glow" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="s_edge">Panel outline strength</label><input type="range" id="s_edge" min="0" max="100"><output></output></div></div></div>
+      <div class="stack"><div class="group"><h3>Contrast check</h3><p class="hint" id="contrast"></p></div></div>
+    </div>
+
+    <div class="tabpanel cols3" id="tab-knobs" role="tabpanel" hidden>
+      <div class="stack"><div class="group"><h3>Knob style</h3><div class="knob-grid" id="knobGrid" role="radiogroup" aria-label="Knob style"></div>
+        <label class="dial-ctl" for="pos">Preview dial position <input id="pos" type="range" min="0" max="10" step="0.1" value="6.5"><output id="posOut">6.5</output></label></div></div>
+      <div class="stack">
+        <div class="group"><h3>Scale around the knob</h3><div class="seg" id="segScale"></div><label class="check"><input type="checkbox" id="red10"> Show the 10 in red</label></div>
+        <div class="group"><h3>Knob centre cap</h3><div class="swatches" id="centerSw"></div></div></div>
+      <div class="stack"><div class="group"><h3>Knob condition</h3><div class="chips" id="knobChips"></div>
+        <div class="sl"><label for="k_dirt">Dirt</label><input type="range" id="k_dirt" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="k_scuff">Scuffs</label><input type="range" id="k_scuff" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="k_grease">Grease</label><input type="range" id="k_grease" min="0" max="100"><output></output></div>
+        <div class="sl"><label for="k_edge">Worn edges</label><input type="range" id="k_edge" min="0" max="100"><output></output></div>
+        <button type="button" class="chip" id="matchKnob">Match knob wear to panel wear</button></div></div>
+    </div>
+
+    <div class="tabpanel cols4" id="tab-parts" role="tabpanel" hidden>
+      <div class="stack">
+        <div class="group"><h3>Screws</h3><div class="seg" id="segScrews"></div></div>
+        <div class="group"><h3>Plate details</h3><label class="check"><input type="checkbox" id="bevel"> Inner highlight bevel</label><label class="check"><input type="checkbox" id="border"> Printed inset border</label>
+          <div class="sl"><label for="s_radius">Corner radius</label><input type="range" id="s_radius" min="0" max="14"><output></output></div></div>
+      </div>
+      <div class="stack">
+        <div class="group"><h3>Plastic push buttons</h3><div class="seg" id="segPlastic"></div></div>
+        <div class="group"><h3>Other button styles</h3><div class="seg" id="segFlatBtn"></div></div>
+      </div>
+      <div class="stack">
+        <div class="group"><h3>Typeface</h3><div class="seg" id="segFont"></div></div>
+        <div class="group"><h3>Value boxes</h3><div class="seg" id="segBox"></div></div>
+        <div class="group"><h3>Slider and switch thumb</h3><div class="seg" id="segThumb"></div></div>
+        <div class="group"><h3>Lamp colour</h3><div class="seg" id="segLed"></div></div>
+        <div class="group"><h3>Routing diagram colour</h3><div class="seg" id="segRoute"></div></div>
+      </div>
+      <div class="stack"><div class="group"><h3>Preview state</h3>
+        <div class="seg" id="segKeys"></div><div class="seg" id="segTop"></div><div class="chips" id="routeChips"></div>
+        <label class="check"><input type="checkbox" id="ledsOn" checked><span>Lamps and meters lit</span></label></div></div>
+    </div>
+
+    <div class="tabpanel single" id="tab-looks" role="tabpanel" hidden>
+      <div class="group"><h3>Modern presets</h3><p><button type="button" class="btn" id="randModern">Random modern</button></p><div class="look-grid" id="lookGrid"></div></div>
+      <div class="group"><h3>Vintage presets</h3><p><button type="button" class="btn" id="randVintage">Random vintage</button></p><div class="look-grid" id="lookGridV"></div></div>
+    </div>
+    <div class="tabpanel single" id="tab-export" role="tabpanel" hidden>
+      <div class="group"><h3>Use your skins in the plugin</h3><p class="hint">1. Click Download skin.json. The file holds both skins, Vintage and Modern.<br>2. In the plugin, click the i after DUAL DIGITAL DELAY, then OPEN SKINS FOLDER, and put the file there.<br>3. Click RELOAD SKINS. To go back to the built-in skins, delete or rename the file and click RELOAD SKINS again.</p></div>
+      <div class="group"><h3>Both skins in words</h3></div>
+      <textarea id="themeText" readonly aria-label="Theme description"></textarea>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TAU = Math.PI * 2, DEG = Math.PI / 180;
+  var DPR = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+  var A = { c: '#ffa21f', l: '#ffb540' };
+  function setAccent(hex) { var r = hexToRgb(hex); A.c = hex; A.l = 'rgb(' + r.map(function (x) { return Math.round(x + (255 - x) * 0.3); }).join(',') + ')'; }
+  function hexToRgb(h) { h = h.replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+  // ---------- small helpers ----------
+  function rngFrom(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function hsl(h, s, l, a) { return 'hsla(' + h + ',' + s + '%,' + l + '%,' + (a === undefined ? 1 : a) + ')'; }
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    var k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+    var f = function (n) { return l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); };
+    return [f(0) * 255, f(8) * 255, f(4) * 255];
+  }
+  function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); }
+  function lg(c, x0, y0, x1, y1, stops) {
+    var g = c.createLinearGradient(x0, y0, x1, y1);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function rg(c, x0, y0, r0, x1, y1, r1, stops) {
+    var g = c.createRadialGradient(x0, y0, r0, x1, y1, r1);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function line(c, x0, y0, x1, y1, w, col, cap) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
+    c.lineWidth = w; c.strokeStyle = col; c.lineCap = cap || 'round'; c.stroke();
+  }
+
+  // ---------- knob drawing ----------
+  // Each style draws into a square of side s centred at (cx, cy). v is the dial value 0..10, swept over +/-150 degrees.
+  function shadow(c, cx, cy, R, a) {
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,' + (a || 0.7) + ')'; c.shadowBlur = R * 0.5; c.shadowOffsetY = R * 0.14;
+    c.fillStyle = '#000'; circ(c, cx, cy, R * 0.98); c.fill();
+    c.restore();
+  }
+  var SCALE = 'ticks', CENTER = '#f1ecdc', INK_DARK = false, RED10 = false;
+  function setRed10(b) { RED10 = b; }
+  function setInkDark(b) { INK_DARK = b; }
+  function setScale(m) { SCALE = m; }
+  function setCenter(h) { CENTER = h; }
+  function shade(hex, f) { var r = hexToRgb(hex); return 'rgb(' + r.map(function (x) { return Math.max(0, Math.min(255, Math.round(f > 0 ? x + (255 - x) * f : x * (1 + f)))); }).join(',') + ')'; }
+  function ticks(c, cx, cy, r0, r1, v, on, off, n, w) {
+    if (SCALE === 'none') return;
+    var ro = Math.max(r0, r1), ri = Math.min(r0, r1), i, t, a, mid = (ro + ri) / 2, lit;
+    if (SCALE === 'numbers') {
+      var fs = Math.max(7, ro * 0.27); c.font = '500 ' + fs + 'px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (i = 0; i <= 10; i++) {
+        a = (-150 + 30 * i) * DEG; lit = i <= v + 0.001;
+        c.fillStyle = (i === 10 && RED10) ? (INK_DARK ? '#c4261b' : '#ff5a4a') : (INK_DARK ? (lit ? '#17181b' : 'rgba(23,24,27,.55)') : (lit ? '#f1ecdc' : 'rgba(241,236,220,.55)'));
+        c.fillText(String(i), cx + Math.sin(a) * ro * 0.97, cy - Math.cos(a) * ro * 0.97 + fs * 0.04);
+      }
+      return;
+    }
+    if (SCALE === 'stripes') {
+      for (i = 0; i <= 20; i++) {
+        t = i / 20; a = (-150 + 300 * t) * DEG; lit = t * 10 <= v + 0.001;
+        c.beginPath(); c.moveTo(cx + Math.sin(a) * ro, cy - Math.cos(a) * ro); c.lineTo(cx + Math.sin(a) * ri * 0.98, cy - Math.cos(a) * ri * 0.98);
+        c.lineWidth = Math.max(1.2, ro * 0.055); c.lineCap = 'butt'; c.strokeStyle = lit ? A.c : '#3a3d44'; c.stroke();
+      }
+      return;
+    }
+    if (SCALE === 'led') {
+      var dr = Math.max(1.3, ro * 0.058);
+      for (i = 0; i <= 20; i++) {
+        t = i / 20; a = (-150 + 300 * t) * DEG; lit = t * 10 <= v + 0.001;
+        var px = cx + Math.sin(a) * mid, py = cy - Math.cos(a) * mid;
+        c.fillStyle = '#0d0e10'; circ(c, px, py, dr * 1.35); c.fill();
+        c.save(); if (lit) { c.shadowColor = A.c; c.shadowBlur = dr * 3; }
+        c.fillStyle = lit ? A.l : '#2b2d33'; circ(c, px, py, dr); c.fill(); c.restore();
+      }
+      return;
+    }
+    if (SCALE === 'neon') {
+      var wd = Math.max(2, ro * 0.1);
+      c.lineCap = 'round'; c.lineWidth = wd; c.strokeStyle = '#1b1d22'; c.beginPath(); c.arc(cx, cy, mid, -240 * DEG, 60 * DEG); c.stroke();
+      if (v > 0.02) {
+        c.save(); c.shadowColor = A.c; c.shadowBlur = wd * 2.2; c.strokeStyle = A.c; c.lineWidth = wd * 0.7;
+        c.beginPath(); c.arc(cx, cy, mid, -240 * DEG, (-240 + 30 * v) * DEG); c.stroke();
+        c.shadowBlur = 0; c.strokeStyle = A.l; c.lineWidth = wd * 0.28; c.beginPath(); c.arc(cx, cy, mid, -240 * DEG, (-240 + 30 * v) * DEG); c.stroke(); c.restore();
+      }
+      return;
+    }
+    n = n || 11;
+    for (i = 0; i < n; i++) {
+      t = i / (n - 1); a = (-150 + 300 * t) * DEG; var major = (i === 0 || i === (n - 1) / 2 || i === n - 1);
+      c.beginPath();
+      c.moveTo(cx + Math.sin(a) * r0 * (major ? 0.97 : 1), cy - Math.cos(a) * r0 * (major ? 0.97 : 1));
+      c.lineTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1);
+      c.lineWidth = (w || 1.4) * (major ? 1.5 : 1); c.strokeStyle = (t * 10 <= v + 0.001) ? on : off; c.lineCap = 'butt'; c.stroke();
+    }
+  }
+  function pointerLine(c, cx, cy, a, r0, r1, w, col) {
+    line(c, cx + Math.sin(a) * r0, cy - Math.cos(a) * r0, cx + Math.sin(a) * r1, cy - Math.cos(a) * r1, w, col);
+  }
+  function knurl(c, cx, cy, r0, r1, n, col, w) {
+    c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'butt';
+    for (var i = 0; i < n; i++) {
+      var a = TAU * i / n;
+      c.beginPath(); c.moveTo(cx + Math.sin(a) * r0, cy - Math.cos(a) * r0); c.lineTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1); c.stroke();
+    }
+  }
+  function gloss(c, cx, cy, R, a) {
+    c.fillStyle = rg(c, cx - R * 0.25, cy - R * 0.55, 0, cx - R * 0.25, cy - R * 0.55, R * 0.9, [[0, 'rgba(255,255,255,' + a + ')'], [1, 'rgba(255,255,255,0)']]);
+    circ(c, cx, cy, R); c.fill();
+  }
+
+  function flutedKnob(c, cx, cy, S, v, a, center) {
+        var R = S * 0.345, Rt = R * 0.74, i, n = 40;
+        ticks(c, cx, cy, S * 0.49, S * 0.425, v, A.c, '#b9bcc4');
+        shadow(c, cx, cy, R);
+        // fluted skirt
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .35, 0, cx, cy, R * 1.1, [[0, '#33353a'], [1, '#0b0c0e']]); circ(c, cx, cy, R); c.fill();
+        for (i = 0; i < n; i++) {
+          var f = TAU * i / n, lit = 0.5 + 0.5 * Math.cos(f + 0.8);
+          c.strokeStyle = 'rgba(255,255,255,' + (0.04 + 0.2 * lit) + ')'; c.lineWidth = Math.max(0.7, S * 0.007);
+          c.beginPath(); c.moveTo(cx + Math.sin(f) * R * 0.8, cy - Math.cos(f) * R * 0.8); c.lineTo(cx + Math.sin(f) * R * 0.985, cy - Math.cos(f) * R * 0.985); c.stroke();
+          c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(0.6, S * 0.006);
+          var g = f + TAU / n / 2;
+          c.beginPath(); c.moveTo(cx + Math.sin(g) * R * 0.8, cy - Math.cos(g) * R * 0.8); c.lineTo(cx + Math.sin(g) * R * 0.985, cy - Math.cos(g) * R * 0.985); c.stroke();
+        }
+        c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R * 0.995, Math.PI * 0.9, Math.PI * 1.7); c.stroke();
+        // raised flat top
+        c.fillStyle = '#050506'; circ(c, cx, cy, Rt * 1.04); c.fill();
+        c.fillStyle = center ? lg(c, cx - Rt, cy - Rt, cx + Rt, cy + Rt, [[0, shade(center, 0.25)], [0.5, center], [1, shade(center, -0.3)]]) : lg(c, cx - Rt, cy - Rt, cx + Rt, cy + Rt, [[0, '#4a4c52'], [0.5, '#25272b'], [1, '#141518']]); circ(c, cx, cy, Rt); c.fill();
+        c.save(); circ(c, cx, cy, Rt); c.clip();
+        for (i = 1; i < 9; i++) { c.strokeStyle = 'rgba(' + (center ? '0,0,0' : '255,255,255') + ',' + (i % 2 ? 0.035 : 0.015) + ')'; c.lineWidth = 0.8; circ(c, cx, cy, Rt * i / 9); c.stroke(); }
+        c.fillStyle = lg(c, cx, cy - Rt, cx, cy + Rt, [[0, 'rgba(255,255,255,' + (center ? 0.3 : 0.14) + ')'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.25)']]); c.fillRect(cx - Rt, cy - Rt, Rt * 2, Rt * 2);
+        c.restore();
+        c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, Rt, Math.PI * 0.95, Math.PI * 1.6); c.stroke();
+        // white pointer: starts near the centre and runs out over the skirt
+        if (center) { pointerLine(c, cx, cy, a, Rt * 0.1, Rt * 0.92, Math.max(2, S * 0.034), '#17171a'); circ(c, cx, cy, Math.max(1.5, S * 0.018)); c.fillStyle = '#17171a'; c.fill(); }
+        else pointerLine(c, cx, cy, a, Rt * 0.18, R * 0.96, Math.max(2, S * 0.032), '#f4f2ea');
+  }
+
+  // Knob with two stepped tiers; on each, smooth raised lands alternate with ridged recesses (6 + 6 per tier)
+  var TIER_N = 6;
+  function wedge(c, cx, cy, Ro, Ri, ang0, ang1) {
+    var t0 = ang0 - Math.PI / 2, t1 = ang1 - Math.PI / 2;
+    c.beginPath(); c.arc(cx, cy, Ro, t0, t1); c.arc(cx, cy, Ri, t1, t0, true); c.closePath();
+  }
+  function tierRing(c, cx, cy, Ro, Ri, a, S) {
+    var N = TIER_N, step = Math.PI / N, Rr = Ro * 0.94, k, j, gap = 0.012, lw = Math.max(0.7, S * 0.008);
+    c.fillStyle = '#070708'; circ(c, cx, cy, Rr); c.fill();
+    for (k = 1; k < 2 * N; k += 2) {   // ridged recesses: fine radial ridges
+      var m = 6, a0 = a + k * step - step / 2;
+      for (j = 0; j < m; j++) {
+        var ang = a0 + step * (j + 0.5) / m - Math.PI / 2, lit = 0.5 + 0.4 * Math.cos(a0 + step * (j + 0.5) / m + 0.8);
+        c.strokeStyle = 'rgba(255,255,255,' + (0.05 + 0.34 * lit) + ')'; c.lineWidth = lw; c.lineCap = 'butt';
+        c.beginPath(); c.moveTo(cx + Math.cos(ang) * Ri, cy + Math.sin(ang) * Ri); c.lineTo(cx + Math.cos(ang) * Rr * 0.995, cy + Math.sin(ang) * Rr * 0.995); c.stroke();
+        c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = lw * 0.9;
+        var ang2 = ang + step / m * 0.5;
+        c.beginPath(); c.moveTo(cx + Math.cos(ang2) * Ri, cy + Math.sin(ang2) * Ri); c.lineTo(cx + Math.cos(ang2) * Rr * 0.995, cy + Math.sin(ang2) * Rr * 0.995); c.stroke();
+      }
+    }
+    for (k = 0; k < 2 * N; k += 2) {    // cast shadow of each raised land
+      var b0 = a + k * step - step / 2 + gap, b1 = a + k * step + step / 2 - gap;
+      c.save(); c.translate(S * 0.012, S * 0.016); wedge(c, cx, cy, Ro, Ri, b0, b1); c.fillStyle = 'rgba(0,0,0,.4)'; c.fill(); c.restore();
+    }
+    for (k = 0; k < 2 * N; k += 2) {    // smooth raised lands, lit from the upper left
+      var m0 = a + k * step, p0 = m0 - step / 2 + gap, p1 = m0 + step / 2 - gap, lt = 0.5 + 0.4 * Math.cos(m0 + 0.8), base = 20 + 95 * lt * lt; base = 55 + 0.8 * (base - 55);
+      var gr = c.createRadialGradient(cx, cy, Ri, cx, cy, Ro);
+      gr.addColorStop(0, 'rgb(' + Math.round(base * 0.55) + ',' + Math.round(base * 0.56) + ',' + Math.round(base * 0.6) + ')');
+      gr.addColorStop(0.7, 'rgb(' + Math.round(base) + ',' + Math.round(base * 1.01) + ',' + Math.round(base * 1.06) + ')');
+      gr.addColorStop(1, 'rgb(' + Math.round(base * 1.35) + ',' + Math.round(base * 1.36) + ',' + Math.round(base * 1.42) + ')');
+      wedge(c, cx, cy, Ro, Ri, p0, p1); c.fillStyle = gr; c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.9; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,' + (0.18 + 0.5 * lt) + ')'; c.lineWidth = Math.max(1, S * 0.009); c.beginPath(); c.arc(cx, cy, Ro * 0.985, p0 + 0.03 - Math.PI / 2, p1 - 0.03 - Math.PI / 2); c.stroke();
+      var mid = m0 - Math.PI / 2;   // soft specular streak down the middle of the land
+      c.strokeStyle = 'rgba(255,255,255,' + (0.04 + 0.22 * lt * lt) + ')'; c.lineWidth = Ro * step * 0.22; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(cx + Math.cos(mid) * Ri * 1.05, cy + Math.sin(mid) * Ri * 1.05); c.lineTo(cx + Math.cos(mid) * Ro * 0.95, cy + Math.sin(mid) * Ro * 0.95); c.stroke();
+    }
+  }
+  function steppedKnob(c, cx, cy, S, v, a) {
+    var R = S * 0.345, Rs = R * 0.66, Rc = R * 0.53;
+    shadow(c, cx, cy, R);
+    tierRing(c, cx, cy, R, Rs * 0.98, a, S);
+    pointerLine(c, cx, cy, a, Rs * 1.06, R * 0.97, Math.max(1.8, S * 0.028), '#f4f2ea');   // white pointer on the rear tier
+    c.fillStyle = 'rgba(0,0,0,.44)'; circ(c, cx + S * 0.008, cy + S * 0.012, Rs * 1.04); c.fill();   // front tier casts a shadow on it
+    tierRing(c, cx, cy, Rs, Rc * 0.98, a, S);
+    c.fillStyle = '#030304'; circ(c, cx, cy, Rc * 1.06); c.fill();
+    c.fillStyle = lg(c, cx - Rc, cy - Rc, cx + Rc, cy + Rc, [[0, shade(CENTER, 0.22)], [0.55, CENTER], [1, shade(CENTER, -0.28)]]); circ(c, cx, cy, Rc); c.fill();
+    c.strokeStyle = shade(CENTER, -0.4); c.lineWidth = 1; circ(c, cx, cy, Rc); c.stroke();
+    c.fillStyle = rg(c, cx - Rc * .3, cy - Rc * .4, 0, cx - Rc * .3, cy - Rc * .4, Rc * 1.1, [[0, 'rgba(255,255,255,.35)'], [1, 'rgba(255,255,255,0)']]); circ(c, cx, cy, Rc); c.fill();
+    pointerLine(c, cx, cy, a, Rc * 0.22, Rc * 0.7, Math.max(2, S * 0.032), '#151515');
+  }
+
+  var KNOBS = [
+    { id: 'K10', name: 'Chrome Bezel', note: 'Polished bezel, knurled edge, dark body. The current look, refined.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33, B = R * 0.86;
+        ticks(c, cx, cy, S * 0.47, S * 0.39, v, A.c, '#666a73');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R * .7, cy - R * .7, cx + R * .7, cy + R * .7, [[0, '#e9ecf1'], [0.5, '#9aa0aa'], [1, '#3f434a']]); circ(c, cx, cy, R); c.fill();
+        knurl(c, cx, cy, B * 1.02, R * 0.995, 40, 'rgba(0,0,0,.28)', 1);
+        c.fillStyle = rg(c, cx - B * .3, cy - B * .4, 0, cx - B * .3, cy - B * .4, B * 1.6, [[0, '#62656d'], [1, '#0f1013']]); circ(c, cx, cy, B); c.fill();
+        gloss(c, cx, cy - B * 0.25, B * 0.85, 0.12);
+        pointerLine(c, cx, cy, a, B * 0.22, B * 0.9, S * 0.03, '#f6f2e6');
+      } },
+    { id: 'K3', name: 'Knurled Aluminium', note: 'Fully knurled silver barrel with a flat top and a dark line.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.345, T = R * 0.8;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, '#e8e8ea', '#6a6d75');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy, cx + R, cy, [[0, '#8c9199'], [0.3, '#f4f5f7'], [0.55, '#b6bac1'], [1, '#6e737b']]); circ(c, cx, cy, R); c.fill();
+        knurl(c, cx, cy, T, R, 72, 'rgba(20,22,26,.35)', 1.2);
+        c.fillStyle = rg(c, cx - T * .3, cy - T * .4, 0, cx, cy, T * 1.1, [[0, '#f2f3f5'], [1, '#a3a8b0']]); circ(c, cx, cy, T); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; circ(c, cx, cy, T); c.stroke();
+        pointerLine(c, cx, cy, a, T * 0.15, T * 0.92, S * 0.028, '#23252a');
+      } },
+    { id: 'K4', name: 'Bakelite', note: 'Warm brown phenolic with a bevel and a cream pointer, vintage studio.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33;
+        ticks(c, cx, cy, S * 0.47, S * 0.39, v, '#f0dcb0', '#6c6256');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#8a5a3a'], [0.5, '#3b2216'], [1, '#150a05']]); circ(c, cx, cy, R); c.fill();
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .4, 0, cx, cy, R * .78, [[0, '#6d4630'], [1, '#2a170d']]); circ(c, cx, cy, R * 0.78); c.fill();
+        c.strokeStyle = 'rgba(255,220,180,.25)'; c.lineWidth = 1.2; circ(c, cx, cy, R * 0.78); c.stroke();
+        gloss(c, cx, cy - R * 0.2, R * 0.9, 0.14);
+        pointerLine(c, cx, cy, a, R * 0.3, R * 0.7, S * 0.045, '#f0dfb8');
+      } },
+    { id: 'K5', name: 'Chicken Head', note: 'Classic pointer knob: a round hub with a long beak that reads the scale.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.27;
+        ticks(c, cx, cy, S * 0.49, S * 0.43, v, '#f5f0e0', '#6a6d75', 11, 1.5);
+        c.save(); c.translate(cx, cy); c.rotate(a);
+        c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = S * 0.05; c.shadowOffsetY = S * 0.025;
+        c.beginPath(); c.moveTo(-R * 0.55, 0); c.lineTo(-R * 0.18, -S * 0.43); c.lineTo(R * 0.18, -S * 0.43); c.lineTo(R * 0.55, 0);
+        c.arc(0, 0, R, 0, Math.PI, false); c.closePath();
+        c.fillStyle = lg(c, -R, 0, R, 0, [[0, '#2f3136'], [0.45, '#15161a'], [1, '#08080a']]); c.fill();
+        c.shadowColor = 'transparent';
+        c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; c.stroke();
+        line(c, 0, -R * 0.4, 0, -S * 0.42, S * 0.018, '#f5f0e0');
+        c.fillStyle = rg(c, -R * .25, -R * .3, 0, 0, 0, R, [[0, '#3c3e44'], [1, '#101114']]); circ(c, 0, 0, R * 0.82); c.fill();
+        c.restore();
+      } },
+    { id: 'K6', name: 'Matte Cap + LED Ring', note: 'Modern flat cap with a glowing amber arc that fills as you turn.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.29, ring = S * 0.41;
+        c.lineCap = 'round'; c.lineWidth = S * 0.04;
+        c.strokeStyle = '#2d2f35'; c.beginPath(); c.arc(cx, cy, ring, -240 * DEG, 60 * DEG); c.stroke();
+        c.save(); c.shadowColor = A.c; c.shadowBlur = S * 0.07; c.strokeStyle = A.c;
+        c.beginPath(); c.arc(cx, cy, ring, -240 * DEG, (-240 + 300 * v / 10) * DEG); c.stroke(); c.restore();
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx, cy - R, cx, cy + R, [[0, '#3a3c42'], [1, '#17181b']]); circ(c, cx, cy, R); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1.2; circ(c, cx, cy, R - 1); c.stroke();
+        pointerLine(c, cx, cy, a, R * 0.45, R * 0.86, S * 0.03, '#ffffff');
+      } },
+    { id: 'K7', name: 'Brushed Aluminium Cap', note: 'Turned and brushed metal with a bright conic sheen and a dark notch.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33, T = R * 0.82;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, A.c, '#6a6d75');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#f5f6f8'], [1, '#6b7078']]); circ(c, cx, cy, R); c.fill();
+        var g;
+        if (c.createConicGradient) {
+          g = c.createConicGradient(0.4, cx, cy);
+          var st = [0, '#d9dce1', 0.12, '#7b8089', 0.25, '#f4f5f7', 0.38, '#8a8f98', 0.5, '#dfe2e7', 0.62, '#767b84', 0.75, '#f1f2f5', 0.88, '#868b94', 1, '#d9dce1'];
+          for (var i = 0; i < st.length; i += 2) g.addColorStop(st[i], st[i + 1]);
+        } else g = '#b8bcc4';
+        c.fillStyle = g; circ(c, cx, cy, T); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; circ(c, cx, cy, T); c.stroke();
+        c.save(); c.beginPath(); c.arc(cx, cy, T, 0, TAU); c.clip(); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = .6;
+        for (var r = 3; r < T; r += 2.4) { circ(c, cx, cy, r); c.stroke(); } c.restore();
+        pointerLine(c, cx, cy, a, T * 0.55, T * 0.95, S * 0.04, '#1b1d21');
+      } },
+    { id: 'K8', name: 'Skirted Steel', note: 'Steel skirt carrying printed tick marks, with a black cap and a white dot.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.38, T = R * 0.62;
+        if (SCALE !== 'ticks') ticks(c, cx, cy, S * 0.47, S * 0.41, v, A.c, '#666a73');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#dfe2e7'], [0.5, '#8b9098'], [1, '#4c5058']]); circ(c, cx, cy, R); c.fill();
+        if (SCALE === 'ticks') ticks(c, cx, cy, R * 0.95, R * 0.8, v, '#ff9a1a', '#2a2c31', 11, 1.8);
+        c.fillStyle = rg(c, cx - T * .3, cy - T * .5, 0, cx, cy, T * 1.2, [[0, '#4f5157'], [1, '#0e0f11']]); circ(c, cx, cy, T); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; circ(c, cx, cy, T); c.stroke();
+        gloss(c, cx, cy - T * .2, T * 0.9, 0.1);
+        c.fillStyle = '#fff'; circ(c, cx + Math.sin(a) * T * 0.72, cy - Math.cos(a) * T * 0.72, S * 0.022); c.fill();
+      } },
+    { id: 'K9', name: 'Gloss Cabochon', note: 'Glossy dome like a jewel lamp, with an amber indicator dot.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, A.c, '#666a73');
+        shadow(c, cx, cy, R, .8);
+        c.fillStyle = rg(c, cx - R * .35, cy - R * .4, R * .05, cx, cy, R, [[0, '#7c8088'], [0.35, '#23252a'], [1, '#050506']]); circ(c, cx, cy, R); c.fill();
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .5, 0, cx - R * .3, cy - R * .5, R * .55, [[0, 'rgba(255,255,255,.7)'], [1, 'rgba(255,255,255,0)']]);
+        c.beginPath(); c.ellipse(cx - R * .25, cy - R * .5, R * .45, R * .25, -0.3, 0, TAU); c.fill();
+        c.save(); c.shadowColor = A.c; c.shadowBlur = S * 0.05; c.fillStyle = A.l;
+        circ(c, cx + Math.sin(a) * R * 0.68, cy - Math.cos(a) * R * 0.68, S * 0.026); c.fill(); c.restore();
+      } },
+    { id: 'K1', name: 'Stepped fluted, cream cap', note: 'Two stepped tiers, each with smooth raised lands alternating with ridged recesses, a white pointer line and a cream cap with a short slot.',
+      draw: function (c, cx, cy, S, v, a) { ticks(c, cx, cy, S * 0.47, S * 0.385, v, A.c, '#8a8e97'); steppedKnob(c, cx, cy, S, v, a); } },
+    { id: 'K11', name: 'Neon Halo', note: 'Dark cap inside a teal glow ring. A sci-fi take on the dial.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.27, ring = S * 0.4;
+        if (SCALE !== 'ticks') ticks(c, cx, cy, S * 0.47, S * 0.4, v, A.c, '#666a73');
+        else {
+        c.lineCap = 'round'; c.lineWidth = S * 0.05;
+        c.strokeStyle = '#1b2a30'; c.beginPath(); c.arc(cx, cy, ring, -240 * DEG, 60 * DEG); c.stroke();
+        c.save(); c.shadowColor = '#2ee6d0'; c.shadowBlur = S * 0.1; c.strokeStyle = '#4ff2de';
+        c.beginPath(); c.arc(cx, cy, ring, -240 * DEG, (-240 + 300 * v / 10) * DEG); c.stroke(); c.restore(); }
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .4, 0, cx, cy, R * 1.1, [[0, '#2f3640'], [1, '#0a0c10']]); circ(c, cx, cy, R); c.fill();
+        c.strokeStyle = 'rgba(79,242,222,.35)'; c.lineWidth = 1.2; circ(c, cx, cy, R); c.stroke();
+        c.save(); c.shadowColor = '#2ee6d0'; c.shadowBlur = S * 0.04; c.fillStyle = '#7ff8ea';
+        circ(c, cx + Math.sin(a) * R * 0.66, cy - Math.cos(a) * R * 0.66, S * 0.02); c.fill(); c.restore();
+      } },
+    { id: 'K12', name: 'Brass', note: 'Warm lacquered brass with a knurled rim. Pairs well with the gold panels.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33, T = R * 0.78;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, '#ffd27a', '#6e6657');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#fbe6a8'], [0.45, '#b98a2e'], [1, '#4d3410']]); circ(c, cx, cy, R); c.fill();
+        knurl(c, cx, cy, T * 1.02, R * 0.995, 48, 'rgba(50,30,5,.4)', 1.1);
+        c.fillStyle = rg(c, cx - T * .3, cy - T * .45, 0, cx, cy, T * 1.15, [[0, '#f6dc96'], [0.6, '#c39631'], [1, '#7b5819']]); circ(c, cx, cy, T); c.fill();
+        c.strokeStyle = 'rgba(60,35,5,.4)'; c.lineWidth = 1; circ(c, cx, cy, T); c.stroke();
+        pointerLine(c, cx, cy, a, T * 0.2, T * 0.92, S * 0.03, '#2b1c06');
+      } },
+    { id: 'K13', name: 'Ivory Vintage', note: 'Ivory plastic with a brass ring and a black pointer line, like a vintage hi-fi amplifier.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, A.c, '#6c6a60');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#fbf3dc'], [0.55, '#d9cca4'], [1, '#8f8058']]); circ(c, cx, cy, R); c.fill();
+        c.strokeStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#f6dc96'], [0.5, '#b98a2e'], [1, '#6a4a14']]); c.lineWidth = R * 0.08; circ(c, cx, cy, R * 0.86); c.stroke();
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .4, 0, cx - R * .3, cy - R * .4, R * 1.1, [[0, '#fffaf0'], [1, '#cdbf94']]); circ(c, cx, cy, R * 0.78); c.fill();
+        gloss(c, cx, cy - R * .2, R * .8, 0.18);
+        pointerLine(c, cx, cy, a, R * 0.15, R * 0.74, S * 0.03, '#1b1710');
+      } },
+    { id: 'K2', name: 'Fluted black', note: 'Black fluted skirt, flat satin top and a white pointer line that runs out over the skirt.',
+      draw: function (c, cx, cy, S, v, a) { flutedKnob(c, cx, cy, S, v, a, null); } },
+    { id: 'K14', name: 'Dual Concentric', note: 'Two-in-one pot look: a silver outer ring with its own dot, and a black inner cap with a white line.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.35;
+        ticks(c, cx, cy, S * 0.49, S * 0.43, v, A.c, '#666a73');
+        shadow(c, cx, cy, R);
+        c.fillStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#f1f2f5'], [0.5, '#a2a7af'], [1, '#585c64']]); circ(c, cx, cy, R); c.fill();
+        knurl(c, cx, cy, R * 0.9, R * 0.995, 64, 'rgba(20,22,26,.35)', 1.1);
+        c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 2; circ(c, cx, cy, R * 0.68); c.stroke();
+        c.fillStyle = rg(c, cx - R * .2, cy - R * .3, 0, cx - R * .2, cy - R * .3, R * .9, [[0, '#4b4d53'], [1, '#0d0e10']]); circ(c, cx, cy, R * 0.6); c.fill();
+        c.strokeStyle = A.c; c.globalAlpha = 0.8; c.lineWidth = 1.2; circ(c, cx, cy, R * 0.52); c.stroke(); c.globalAlpha = 1;
+        pointerLine(c, cx, cy, a, R * 0.12, R * 0.46, S * 0.03, '#ffffff');
+        c.fillStyle = '#23252a'; circ(c, cx + Math.sin(a) * R * 0.8, cy - Math.cos(a) * R * 0.8, S * 0.02); c.fill();
+      } },
+    { id: 'K15', name: 'Walnut', note: 'Turned walnut with end grain and a brass inlay pointer. Warm and unusual.',
+      draw: function (c, cx, cy, S, v, a) {
+        var R = S * 0.33;
+        ticks(c, cx, cy, S * 0.47, S * 0.4, v, A.c, '#6e6657');
+        shadow(c, cx, cy, R);
+        c.save(); circ(c, cx, cy, R); c.clip();
+        c.fillStyle = rg(c, cx - R * .3, cy - R * .3, 0, cx - R * .3, cy - R * .3, R * 1.5, [[0, '#9a6a3e'], [1, '#3a2211']]); c.fillRect(cx - R, cy - R, R * 2, R * 2);
+        for (var i = 0; i < 26; i++) {
+          var rr = R * (0.08 + i * 0.075);
+          c.strokeStyle = i % 2 ? 'rgba(30,14,5,.38)' : 'rgba(230,170,110,.2)'; c.lineWidth = 1 + (i % 3) * 0.4;
+          c.beginPath(); c.ellipse(cx + R * 0.32 + Math.sin(i * 1.7) * R * 0.03, cy - R * 0.2, rr, rr * 0.86, 0.3, 0, TAU); c.stroke();
+        }
+        c.restore();
+        gloss(c, cx, cy - R * .3, R * .9, 0.15);
+        c.strokeStyle = lg(c, cx - R, cy - R, cx + R, cy + R, [[0, '#f6dc96'], [0.5, '#b98a2e'], [1, '#6a4a14']]); c.lineWidth = R * 0.07; circ(c, cx, cy, R * 0.96); c.stroke();
+        pointerLine(c, cx, cy, a, R * 0.25, R * 0.84, S * 0.034, '#ecc96c');
+      } }
+  ];
+  KNOBS.sort(function(a,b){return +a.id.slice(1)-+b.id.slice(1);});
+  // ---------- materials ----------
+  var FIN = {
+    brushed:  { amp: 0.11, sheen: 0.30, coated: false, hint: 'Bare brushed metal: strong grain and a bright sheen. Wear shows as scratches and polish.' },
+    anodised: { amp: 0.055, sheen: 0.18, coated: true, hint: 'Dyed aluminium: fine grain, satin. Wear exposes bright bare metal.' },
+    powder:   { amp: 0.04, sheen: 0.08, coated: true, hint: 'Sprayed and baked coating: no grain, a fine orange-peel texture. Wear shows as chips down to the metal.' }
+  };
+  FIN.satin = { amp: 0.03, sheen: 0.2, coated: true, noise: 'powder', hint: 'Smooth satin plastic or lacquered panel, like the original unit: almost no grain, soft reflections and a printed inset border.' };
+  var noiseCache = {};
+  function getNoise(kind, pw, ph, seed) {
+    var key = kind + '|' + pw + '|' + ph + '|' + seed;
+    if (noiseCache[key]) return noiseCache[key];
+    var ks = Object.keys(noiseCache); if (ks.length > 14) delete noiseCache[ks[0]];
+    var R = rngFrom(seed * 7919 + 17), out = new Float32Array(pw * ph), x, y;
+    if (kind === 'powder') {
+      var cell = 5, gw = Math.ceil(pw / cell) + 2, gh = Math.ceil(ph / cell) + 2, grid = new Float32Array(gw * gh);
+      for (var i = 0; i < grid.length; i++) grid[i] = (R() + R() + R() - 1.5) * 1.15;
+      for (y = 0; y < ph; y++) {
+        var gy = y / cell, iy = Math.floor(gy), fy = gy - iy;
+        for (x = 0; x < pw; x++) {
+          var gx = x / cell, ix = Math.floor(gx), fx = gx - ix, o = iy * gw + ix;
+          var low = (grid[o] * (1 - fx) + grid[o + 1] * fx) * (1 - fy) + (grid[o + gw] * (1 - fx) + grid[o + gw + 1] * fx) * fy;
+          out[y * pw + x] = low * 0.9 + (R() + R() - 1) * 0.7;
+        }
+      }
+    } else {
+      var an = kind === 'anodised', a1 = an ? 0.9 : 0.975, a2 = an ? 0.7 : 0.88;
+      var n1 = 0.5 * Math.sqrt((1 - a1) / (1 + a1)), n2 = 0.5 * Math.sqrt((1 - a2) / (1 + a2));
+      for (y = 0; y < ph; y++) {
+        var v1 = 0, v2 = 0, row = (R() - 0.5) * 0.5;
+        for (x = 0; x < pw; x++) {
+          v1 = a1 * v1 + (1 - a1) * (R() + R() + R() - 1.5);
+          v2 = a2 * v2 + (1 - a2) * (R() + R() + R() - 1.5);
+          out[y * pw + x] = (v1 / n1) * 0.55 + (v2 / n2) * 0.45 + row;
+        }
+      }
+    }
+    noiseCache[key] = out; return out;
+  }
+  function lumOf(rgb) { return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255; }
+  var INKS = { black: [27, 28, 31], white: [241, 238, 230], cream: [232, 220, 184], amber: [255, 162, 31] };
+  function ctxFor(T) {
+    var rgb = hexToRgb(T.color), dark = lumOf(rgb) < 0.42;
+    var ink = T.ink === 'auto' ? (dark ? [236, 232, 220] : [29, 29, 32]) : INKS[T.ink];
+    return { dark: dark, F: FIN[T.finish], ink: 'rgb(' + ink.join(',') + ')', dim: 'rgba(' + ink.join(',') + ',.5)' };
+  }
+  function hueOf(hex) {
+    var r = hexToRgb(hex), mx = Math.max(r[0], r[1], r[2]), mn = Math.min(r[0], r[1], r[2]), d = mx - mn, h = 0;
+    if (d === 0) return 0;
+    if (mx === r[0]) h = ((r[1] - r[2]) / d) % 6; else if (mx === r[1]) h = (r[2] - r[0]) / d + 2; else h = (r[0] - r[1]) / d + 4;
+    h *= 60; return h < 0 ? h + 360 : h;
+  }
+  function roundRect(c, x, y, w, h, r) {
+    if (!r) { c.beginPath(); c.rect(x, y, w, h); return; }
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  // paints one surface (the frame, or one module plate) with its own grain, sheen and wear; wear never leaves the plate
+  function paintRegion(c, x, y, w, h, T, seedAdd, radius) {
+    var pw = Math.round(w * DPR), ph = Math.round(h * DPR), F = FIN[T.finish], seed = T.seed + seedAdd;
+    var nz = getNoise(F.noise || T.finish, pw, ph, seed), rgb = hexToRgb(T.color), amp = F.amp;
+    var tmp = document.createElement('canvas'); tmp.width = pw; tmp.height = ph;
+    var tc = tmp.getContext('2d'), img = tc.createImageData(pw, ph), d = img.data, n = pw * ph;
+    for (var i = 0, o = 0; i < n; i++, o += 4) {
+      var k = 1 + amp * nz[i], r = rgb[0] * k, g = rgb[1] * k, b = rgb[2] * k;
+      d[o] = r > 255 ? 255 : (r < 0 ? 0 : r); d[o + 1] = g > 255 ? 255 : (g < 0 ? 0 : g); d[o + 2] = b > 255 ? 255 : (b < 0 ? 0 : b); d[o + 3] = 255;
+    }
+    tc.putImageData(img, 0, 0);
+    c.save(); roundRect(c, x, y, w, h, radius); c.clip();
+    c.drawImage(tmp, x, y, w, h);
+    c.translate(x, y);
+    c.fillStyle = lg(c, 0, 0, w, h * 0.6, [[0, 'rgba(255,255,255,' + F.sheen * 0.55 + ')'], [0.3, 'rgba(255,255,255,0)'], [0.55, 'rgba(255,255,255,' + F.sheen * 0.35 + ')'], [0.8, 'rgba(0,0,0,.10)'], [1, 'rgba(0,0,0,.2)']]);
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = rg(c, w / 2, h / 2, h * 0.4, w / 2, h / 2, Math.max(w, h) * 0.75, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.22)']]); c.fillRect(0, 0, w, h);
+    var wt = { finish: T.finish, color: T.color, wear: T.wear, patinaType: T.patinaType, seed: seed };
+    wear(c, w, h, wt, ctxFor(T));
+    c.restore();
+  }
+
+  // ---------- wear: scratches, edges, damage ----------
+  function jpath(R, x, y, len, ang, segs, bend) {
+    var pts = [], dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx, off = 0;
+    for (var k = 0; k <= segs; k++) {
+      off += (R() - 0.5) * bend; off *= 0.8;
+      pts.push([x + dx * len * k / segs + px * off, y + dy * len * k / segs + py * off]);
+    }
+    return pts;
+  }
+  // one scratch: a groove with tapering ends, a bright burr on one side, and the occasional skipped stretch
+  function scratch(c, R, pts, w, alpha, groove, burr, skip) {
+    var segs = pts.length - 1;
+    for (var k = 0; k < segs; k++) {
+      var t = Math.sin(Math.PI * (k + 0.5) / segs), a = alpha * (0.25 + 0.75 * t);
+      if (skip && R() < 0.12) continue;
+      c.lineCap = 'round';
+      c.strokeStyle = groove + a + ')'; c.lineWidth = w * (0.6 + 0.6 * t);
+      c.beginPath(); c.moveTo(pts[k][0], pts[k][1]); c.lineTo(pts[k + 1][0], pts[k + 1][1]); c.stroke();
+      if (burr) {
+        c.strokeStyle = burr + (a * 0.8) + ')'; c.lineWidth = w * 0.5;
+        c.beginPath(); c.moveTo(pts[k][0] + 0.5, pts[k][1] + w * 0.9); c.lineTo(pts[k + 1][0] + 0.5, pts[k + 1][1] + w * 0.9); c.stroke();
+      }
+    }
+  }
+  function noise1d(R, n) {
+    var a = new Float32Array(n), v = 0, mn = 1e9, mx = -1e9, i;
+    for (i = 0; i < n; i++) { v = v * 0.88 + (R() - 0.5) * 0.5; a[i] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+    for (i = 0; i < n; i++) a[i] = (a[i] - mn) / (mx - mn + 1e-6);
+    return a;
+  }
+
+  function wear(c, W, H, T, ctx) {
+    var w = T.wear, dark = ctx.dark, coated = ctx.F.coated;
+    var bare = dark ? 'rgba(214,217,225,' : 'rgba(150,153,160,';      // bare metal showing where the coating is cut through
+    var lightc = dark ? 'rgba(220,223,231,' : 'rgba(255,255,255,';
+    var darkc = dark ? 'rgba(0,0,0,' : 'rgba(35,35,40,';
+    var R, i, j;
+
+    // oxidation: dulled surface, brownish or powdery blotches, pits
+    if (w.oxid > 0.01) {
+      var ox = w.oxid, hue = hueOf(T.color);
+      var oc = dark ? '205,208,216' : (T.finish === 'brushed' && hue > 30 && hue < 60 ? '96,66,22' : '80,68,54');
+      c.fillStyle = 'rgba(' + oc + ',' + (ox * (dark ? 0.07 : 0.13)) + ')'; c.fillRect(0, 0, W, H);
+      R = rngFrom(T.seed * 131 + 11);
+      for (i = 0; i < 24; i++) {
+        var x = R() * W, y = R() * H, r = 18 + R() * 70, rot = R() * 3, al = R(), ry = 0.5 + R() * 0.3;
+        if (i > 4 + ox * 20) continue;
+        c.fillStyle = rg(c, x, y, 0, x, y, r, [[0, 'rgba(' + oc + ',' + (0.07 + 0.2 * ox * al) * (dark ? 0.8 : 1) + ')'], [1, 'rgba(' + oc + ',0)']]);
+        c.beginPath(); c.ellipse(x, y, r, r * ry, rot, 0, TAU); c.fill();
+      }
+      var pits = Math.round(ox * 240);
+      for (i = 0; i < 240; i++) {
+        var px = R() * W, py = R() * H, pr = 0.4 + R() * 1.0, pd = R() < 0.6, pa2 = 0.15 + R() * 0.3;
+        if (i >= pits) continue;
+        c.fillStyle = (pd ? darkc : lightc) + pa2 + ')'; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+      }
+    }
+    // patina: verdigris / rust / yellowing, creeping in from the edges
+    if (w.patina > 0.01) {
+      var pa = w.patina, pt = T.patinaType, pc = pt === 'rust' ? '150,72,28' : (pt === 'yellowed' ? '176,140,52' : '66,128,102');
+      R = rngFrom(T.seed * 131 + 23);
+      if (pt === 'yellowed') { c.fillStyle = 'rgba(' + pc + ',' + (pa * 0.24) + ')'; c.fillRect(0, 0, W, H); }
+      for (i = 0; i < 22; i++) {
+        var bx = R() * W, by = R() * H, br = 22 + R() * 70, brot = R() * 3, bal = R(), bry = 0.5 + R() * 0.3;
+        if (i > 3 + pa * 18) continue;
+        c.fillStyle = rg(c, bx, by, 0, bx, by, br, [[0, 'rgba(' + pc + ',' + (0.1 + 0.28 * pa * bal) + ')'], [1, 'rgba(' + pc + ',0)']]);
+        c.beginPath(); c.ellipse(bx, by, br, br * bry, brot, 0, TAU); c.fill();
+      }
+      for (i = 0; i < 160; i++) {
+        var side = R(), ex, ey;
+        if (side < 0.3) { ex = R() * 30; ey = R() * H; } else if (side < 0.6) { ex = W - R() * 30; ey = R() * H; }
+        else if (side < 0.8) { ex = R() * W; ey = R() * 24; } else { ex = R() * W; ey = H - R() * 24; }
+        var er = 1.5 + R() * 9, ea = 0.1 + R() * 0.28, erot = R() * 3;
+        if (i > pa * 160) continue;
+        c.fillStyle = 'rgba(' + pc + ',' + ea + ')'; c.beginPath(); c.ellipse(ex, ey, er, er * 0.6, erot, 0, TAU); c.fill();
+      }
+      if (pt === 'rust') {
+        for (i = 0; i < 16; i++) {
+          var sx = R() * W, sy = R() * H * 0.8, sl = 20 + R() * 60, sa = 0.1 + R() * 0.2, sw = 1 + R() * 1.6, sj = (R() - 0.5) * 3;
+          if (i > pa * 16) continue;
+          c.strokeStyle = 'rgba(' + pc + ',' + sa + ')'; c.lineWidth = sw; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + sj, sy + sl); c.stroke();
+        }
+      }
+    }
+    // smudges, fingerprints, dust
+    if (w.smudge > 0.01) {
+      var sm = w.smudge; R = rngFrom(T.seed * 131 + 37);
+      for (i = 0; i < 12; i++) {
+        var smx = R() * W, smy = R() * H, smr = 14 + R() * 44, sma = 0.04 + R() * 0.08, smrot = R() * 3;
+        if (i > 1 + sm * 11) continue;
+        c.fillStyle = rg(c, smx, smy, 0, smx, smy, smr, [[0, (dark ? 'rgba(255,255,255,' : 'rgba(0,0,0,') + (sma * (0.5 + sm)) + ')'], [1, 'rgba(0,0,0,0)']]);
+        c.beginPath(); c.ellipse(smx, smy, smr, smr * 0.7, smrot, 0, TAU); c.fill();
+      }
+      for (i = 0; i < 4; i++) {
+        var fx = 20 + R() * (W - 40), fy = 20 + R() * (H - 40), fa = R() * 3;
+        if (i >= Math.ceil(sm * 4)) continue;
+        c.strokeStyle = dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)'; c.lineWidth = 0.7;
+        for (var r2 = 3; r2 < 15; r2 += 1.7) { c.beginPath(); c.ellipse(fx, fy, r2 * 0.8, r2 * 1.1, fa, 0.3, TAU - 0.5); c.stroke(); }
+      }
+      for (i = 0; i < 160; i++) {
+        var dx = R() * W, dy = R() * H, dr = 0.3 + R() * 0.7, dal = 0.2 + R() * 0.3;
+        if (i > sm * 160) continue;
+        c.fillStyle = lightc + dal + ')'; c.beginPath(); c.arc(dx, dy, dr, 0, TAU); c.fill();
+      }
+    }
+    // scratches: fine scuffs along the grain, parallel clusters, and a few long deep cuts across it
+    if (w.scratches > 0.01) {
+      var sc = w.scratches; R = rngFrom(T.seed * 131 + 41);
+      var grainA = T.finish === 'brushed' || T.finish === 'anodised';
+      var groove = coated ? bare : darkc, burr = coated ? null : lightc;
+      var nFine = Math.round(sc * 220), nClu = Math.round(sc * 9), nDeep = Math.round(sc * sc * 9 + (sc > 0.3 ? 1 : 0));
+      for (i = 0; i < 220; i++) {
+        var x0 = R() * W, y0 = R() * H, len = 8 + R() * (26 + 70 * sc), ang = (grainA && R() < 0.85) ? (R() - 0.5) * 0.05 : R() * Math.PI, al = 0.08 + R() * 0.28, wd = 0.35 + R() * 0.5;
+        var pts = jpath(R, x0, y0, len, ang, 4, 0.8);
+        if (i >= nFine) continue;
+        scratch(c, R, pts, wd, al * (coated ? 1.7 : 1), groove, burr, false);
+      }
+      for (i = 0; i < 9; i++) {
+        var cx0 = R() * W, cy0 = R() * H, cang = grainA ? (R() - 0.5) * 0.2 : R() * Math.PI, m = 5 + Math.floor(R() * 8), cl = 22 + R() * 60, cw = 4 + R() * 10;
+        var cls = [];
+        for (j = 0; j < m; j++) {
+          var po = (R() - 0.5) * cw, ll = cl * (0.4 + R() * 0.6), aa = 0.06 + R() * 0.16, st = (R() - 0.5) * cl * 0.3;
+          cls.push([jpath(R, cx0 + Math.cos(cang) * st - Math.sin(cang) * po, cy0 + Math.sin(cang) * st + Math.cos(cang) * po, ll, cang + (R() - 0.5) * 0.04, 3, 0.4), aa]);
+        }
+        if (i >= nClu) continue;
+        for (j = 0; j < m; j++) scratch(c, R, cls[j][0], 0.4, cls[j][1] * (coated ? 1.8 : 1), groove, burr, false);
+      }
+      for (i = 0; i < 10; i++) {
+        var gx = R() * W, gy = R() * H, gl = 60 + R() * 170, ga = (R() - 0.5) * 1.3 + (R() < 0.3 ? 1.2 : 0), gw = 0.9 + R() * 0.9;
+        var gp = jpath(R, gx, gy, gl, ga, 9, 1.6);
+        if (i >= nDeep) continue;
+        scratch(c, R, gp, gw, coated ? 0.75 : 0.55, groove, burr || lightc, true);
+      }
+    }
+    // edge wear: an irregular worn band, with the odd chip bitten out of the border
+    if (w.edge > 0.01) {
+      var ed = w.edge, ew = 5 + 20 * ed, sides = [
+        { len: W, set: function () { } },
+        { len: W, set: function () { c.translate(0, H); c.scale(1, -1); } },
+        { len: H, set: function () { c.transform(0, 1, 1, 0, 0, 0); } },
+        { len: H, set: function () { c.translate(W, 0); c.transform(0, 1, -1, 0, 0, 0); } }];
+      var ecol = coated ? bare + (0.62 * ed) + ')' : lightc + ((dark ? 0.16 : 0.42) * ed) + ')';
+      R = rngFrom(T.seed * 131 + 53);
+      sides.forEach(function (sd) {
+        var steps = Math.ceil(sd.len / 2), nz2 = noise1d(R, steps + 1);
+        c.save(); sd.set();
+        var g = c.createLinearGradient(0, 0, 0, ew * 1.6); g.addColorStop(0, ecol); g.addColorStop(1, 'rgba(128,128,128,0)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(0, 0);
+        for (var s = 0; s <= steps; s++) {
+          var dep = ew * (0.1 + 1.0 * nz2[s]) * (R() < 0.015 ? 1.8 : 1);
+          c.lineTo(s * 2, dep);
+        }
+        c.lineTo(sd.len, 0); c.closePath(); c.fill();
+        if (coated) {   // thin bright rim where the coating has fully worn through
+          c.strokeStyle = bare + (0.5 * ed) + ')'; c.lineWidth = 0.8; c.beginPath();
+          for (s = 0; s <= steps; s++) { var d2 = ew * 0.18 * nz2[s]; if (s === 0) c.moveTo(0, d2); else c.lineTo(s * 2, d2); }
+          c.stroke();
+        }
+        c.restore();
+      });
+    }
+    // damage: chips with lifted halos and hairline cracks, impact clusters, dents, and jagged gouges
+    if (w.damage > 0.01) {
+      var dm = w.damage; R = rngFrom(T.seed * 131 + 67);
+      var chip = function (cx2, cy2, rad, onEdge) {
+        var nv = 7 + Math.floor(R() * 4), rot2 = R() * 3, pts2 = [], k2;
+        for (k2 = 0; k2 < nv; k2++) { var an2 = rot2 + TAU * k2 / nv, rr2 = rad * (k2 % 2 ? 0.55 + R() * 0.3 : 0.85 + R() * 0.5); pts2.push([cx2 + Math.cos(an2) * rr2, cy2 + Math.sin(an2) * rr2 * 0.8]); }
+        if (coated) {   // lifted coating halo
+          c.fillStyle = lightc + '.10)'; c.beginPath(); c.ellipse(cx2, cy2, rad * 1.9, rad * 1.5, rot2, 0, TAU); c.fill();
+          c.strokeStyle = darkc + '.18)'; c.lineWidth = 0.6; c.stroke();
+        }
+        c.beginPath(); pts2.forEach(function (p, q) { if (q) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath();
+        c.fillStyle = coated ? lg(c, cx2 - rad, cy2 - rad, cx2 + rad, cy2 + rad, [[0, bare + '.95)'], [1, bare + '.55)']]) : darkc + '.55)'; c.fill();
+        c.lineJoin = 'round'; c.strokeStyle = coated ? 'rgba(0,0,0,.5)' : lightc + '.55)'; c.lineWidth = 0.7; c.stroke();
+        if (coated) {   // dark undercut on the lower-right edge
+          c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(pts2[1][0] + 0.8, pts2[1][1] + 0.8); pts2.slice(2, 5).forEach(function (p) { c.lineTo(p[0] + 0.8, p[1] + 0.8); }); c.stroke();
+        }
+        var ncr = Math.floor(R() * 3);
+        for (k2 = 0; k2 < ncr; k2++) {
+          var ca = R() * TAU, cl2 = rad * (1 + R() * 2.2); c.strokeStyle = darkc + '.35)'; c.lineWidth = 0.5;
+          c.beginPath(); c.moveTo(cx2 + Math.cos(ca) * rad * 0.8, cy2 + Math.sin(ca) * rad * 0.8);
+          c.lineTo(cx2 + Math.cos(ca) * (rad * 0.8 + cl2) + (R() - 0.5) * 2, cy2 + Math.sin(ca) * (rad * 0.8 + cl2) + (R() - 0.5) * 2); c.stroke();
+        }
+      };
+      for (i = 0; i < 40; i++) {
+        var onE = R() < 0.55, ccx = R() * W, ccy = R() * H, crad = 1.4 + R() * R() * 8;
+        if (onE) { if (R() < 0.5) ccx = R() < 0.5 ? R() * 12 : W - R() * 12; else ccy = R() < 0.5 ? R() * 12 : H - R() * 12; }
+        var q0 = R();
+        if (i > dm * 40) continue;
+        chip(ccx, ccy, crad, onE);
+      }
+      for (i = 0; i < 3; i++) {   // impact clusters: a hit that sprayed a handful of little chips
+        var ix = 30 + R() * (W - 60), iy = 30 + R() * (H - 60), cnt = 6 + Math.floor(R() * 7), pieces = [];
+        for (j = 0; j < cnt; j++) { var ia = R() * TAU, id = R() * R() * 26; pieces.push([ix + Math.cos(ia) * id, iy + Math.sin(ia) * id, 0.8 + R() * 2.6]); }
+        if (i >= Math.round(dm * 3)) continue;
+        pieces.forEach(function (p) { chip(p[0], p[1], p[2], false); });
+      }
+      for (i = 0; i < 8; i++) {
+        var dx2 = 30 + R() * (W - 60), dy2 = 30 + R() * (H - 60), dr2 = 8 + R() * 16;
+        if (i > dm * 8) continue;
+        c.fillStyle = rg(c, dx2 - dr2 * 0.3, dy2 - dr2 * 0.3, 0, dx2, dy2, dr2, [[0, 'rgba(0,0,0,0)'], [0.65, 'rgba(0,0,0,.2)'], [1, 'rgba(0,0,0,0)']]);
+        c.beginPath(); c.arc(dx2, dy2, dr2, 0, TAU); c.fill();
+        c.fillStyle = rg(c, dx2 + dr2 * 0.4, dy2 + dr2 * 0.4, 0, dx2 + dr2 * 0.4, dy2 + dr2 * 0.4, dr2 * 0.7, [[0, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
+        c.beginPath(); c.arc(dx2 + dr2 * 0.4, dy2 + dr2 * 0.4, dr2 * 0.7, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 0.7; c.beginPath(); c.arc(dx2, dy2, dr2 * 0.55, 0.2, 2.6); c.stroke();
+      }
+      for (i = 0; i < 8; i++) {
+        var hx = R() * W, hy = R() * H, hl = 25 + R() * 90, ha = (R() - 0.5) * 0.9, hp = jpath(R, hx, hy, hl, ha, 12, 3.2);
+        if (i >= Math.round(dm * 7)) continue;
+        c.lineCap = 'round'; c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 2.6; c.beginPath(); hp.forEach(function (p, q) { if (q) c.lineTo(p[0], p[1] + 1.1); else c.moveTo(p[0], p[1] + 1.1); }); c.stroke();
+        c.strokeStyle = coated ? bare + '.85)' : darkc + '.6)'; c.lineWidth = 1.7; c.beginPath(); hp.forEach(function (p, q) { if (q) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke();
+        c.strokeStyle = coated ? 'rgba(0,0,0,.45)' : lightc + '.7)'; c.lineWidth = 0.6; c.beginPath(); hp.forEach(function (p, q) { if (q) c.lineTo(p[0], p[1] - 0.3); else c.moveTo(p[0], p[1] - 0.3); }); c.stroke();
+        for (j = 0; j < 8; j++) { var bp = hp[Math.floor(R() * hp.length)]; c.fillStyle = lightc + (0.3 + R() * 0.4) + ')'; c.beginPath(); c.arc(bp[0] + (R() - 0.5) * 4, bp[1] + (R() - 0.5) * 4, 0.4 + R() * 0.7, 0, TAU); c.fill(); }
+      }
+    }
+  }
+
+  // ---------- knob wear: dust and grime, rotational scuffs, finger grease, worn edges ----------
+  function knobWearOverlay(c, cx, cy, S, K, seed) {
+    if (!(K.dirt > 0.01 || K.scuff > 0.01 || K.grease > 0.01 || K.edge > 0.01)) return;
+    var R0 = S * 0.34, R = rngFrom(seed * 977 + 5), i, light = false;
+    try {   // sample the cap to know whether scuffs should be light or dark
+      var px = c.getImageData(Math.round((cx - R0 * 0.3) * DPR), Math.round((cy - R0 * 0.3) * DPR), 1, 1).data;
+      var px2 = c.getImageData(Math.round((cx + R0 * 0.35) * DPR), Math.round((cy + R0 * 0.3) * DPR), 1, 1).data;
+      light = lumOf([(px[0] + px2[0]) / 2, (px[1] + px2[1]) / 2, (px[2] + px2[2]) / 2]) > 0.5;
+    } catch (e) { }
+    var lc = light ? 'rgba(40,36,30,' : 'rgba(235,235,240,', dc = light ? 'rgba(60,45,25,' : 'rgba(0,0,0,';
+    c.save(); circ(c, cx, cy, R0 * 1.0); c.clip();
+    if (K.grease > 0.01) {
+      for (i = 0; i < 7; i++) {
+        var gx = cx + (R() - 0.5) * R0 * 1.3, gy = cy + (R() - 0.5) * R0 * 1.3, gr = R0 * (0.25 + R() * 0.45), ga = (0.05 + R() * 0.09) * (0.4 + K.grease), rot = R() * 3;
+        if (i > 1 + K.grease * 6) continue;
+        c.fillStyle = rg(c, gx, gy, 0, gx, gy, gr, [[0, 'rgba(255,255,255,' + ga + ')'], [1, 'rgba(255,255,255,0)']]);
+        c.beginPath(); c.ellipse(gx, gy, gr, gr * 0.6, rot, 0, TAU); c.fill();
+        c.fillStyle = rg(c, gx + gr * 0.3, gy + gr * 0.2, 0, gx + gr * 0.3, gy + gr * 0.2, gr * 0.6, [[0, dc + (ga * 0.7) + ')'], [1, dc + '0)']]);
+        c.beginPath(); c.ellipse(gx + gr * 0.3, gy + gr * 0.2, gr * 0.6, gr * 0.35, rot, 0, TAU); c.fill();
+      }
+    }
+    if (K.dirt > 0.01) {
+      c.fillStyle = rg(c, cx, cy, R0 * 0.62, cx, cy, R0 * 1.02, [[0, 'rgba(45,32,16,0)'], [1, 'rgba(45,32,16,' + (0.5 * K.dirt) + ')']]); circ(c, cx, cy, R0 * 1.02); c.fill();
+      var nsp = Math.round(260 * K.dirt);
+      for (i = 0; i < 260; i++) {
+        var sa = R() * TAU, sr = R0 * (0.35 + 0.65 * Math.sqrt(R())), ss = 0.3 + R() * 0.9, sal = 0.18 + R() * 0.4;
+        if (i >= nsp) continue;
+        c.fillStyle = (R() < 0.8 ? 'rgba(52,40,26,' : 'rgba(210,205,195,') + sal + ')'; c.beginPath(); c.arc(cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr, ss, 0, TAU); c.fill();
+      }
+      for (i = 0; i < 6; i++) {   // lint and hair
+        var la = R() * TAU, lr = R0 * (0.3 + R() * 0.6), ll = R0 * (0.2 + R() * 0.5), lb = (R() - 0.5) * 1.5;
+        if (i > K.dirt * 6) continue;
+        var lx = cx + Math.cos(la) * lr, ly = cy + Math.sin(la) * lr;
+        c.strokeStyle = 'rgba(60,50,40,' + (0.25 + 0.25 * K.dirt) + ')'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(lx, ly);
+        c.quadraticCurveTo(lx + Math.cos(la + 1.4) * ll * 0.6 + lb * 4, ly + Math.sin(la + 1.4) * ll * 0.6, lx + Math.cos(la + 1.4) * ll, ly + Math.sin(la + 1.4) * ll + lb * 5); c.stroke();
+      }
+    }
+    if (K.scuff > 0.01) {
+      var narc = Math.round(34 * K.scuff);
+      for (i = 0; i < 34; i++) {   // rotational swirl marks, the way a knob really gets scratched
+        var ar = R0 * (0.12 + 0.86 * R()), a0 = R() * TAU, span = 0.3 + R() * 1.5, aal = 0.1 + R() * 0.28, aw = 0.35 + R() * 0.5, dk = R() < 0.3;
+        if (i >= narc) continue;
+        c.strokeStyle = (dk ? dc : lc) + aal + ')'; c.lineWidth = aw; c.beginPath(); c.arc(cx + (R() - 0.5) * 1.5, cy + (R() - 0.5) * 1.5, ar, a0, a0 + span); c.stroke();
+      }
+      var nst = Math.round(8 * K.scuff);
+      for (i = 0; i < 8; i++) {
+        var sx = cx + (R() - 0.5) * R0 * 1.6, sy = cy + (R() - 0.5) * R0 * 1.6, sl = R0 * (0.2 + R() * 0.6), sang = R() * Math.PI, sal2 = 0.2 + R() * 0.35;
+        if (i >= nst) continue;
+        c.strokeStyle = lc + sal2 + ')'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(sang) * sl, sy + Math.sin(sang) * sl); c.stroke();
+      }
+    }
+    if (K.edge > 0.01) {
+      var seg = 70;
+      for (i = 0; i < seg; i++) {
+        var ea = TAU * i / seg, eal = R(), ew2 = 0.03 + R() * 0.06;
+        if (eal > K.edge * 0.9) continue;
+        c.strokeStyle = (light ? 'rgba(120,100,70,' : 'rgba(230,232,238,') + (0.2 + 0.5 * eal / Math.max(0.1, K.edge)) * 0.6 + ')'; c.lineWidth = R0 * ew2; c.lineCap = 'butt';
+        c.beginPath(); c.arc(cx, cy, R0 * 0.97, ea, ea + TAU / seg * 1.1); c.stroke();
+      }
+    }
+    c.restore();
+  }
+  var knobSeq = 0;
+  function screw(c, x, y, r) {
+    r = r || 5;
+    c.fillStyle = lg(c, x - r * 0.6, y - r * 0.6, x + r * 0.6, y + r * 0.6, [[0, '#b8bcc4'], [1, '#4a4d54']]); circ(c, x, y, r); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 0.6; circ(c, x, y, r); c.stroke();
+    c.strokeStyle = '#25272b'; c.lineWidth = Math.max(1, r * 0.3); c.beginPath(); c.moveTo(x - r * 0.6, y + r * 0.2); c.lineTo(x + r * 0.6, y - r * 0.2); c.stroke();
+  }
+  function fit(c, s, x, y, px, weight, col, maxW, align) {
+    var size = px; c.font = weight + ' ' + size + 'px Inter, sans-serif';
+    while (c.measureText(s).width > maxW && size > 6) { size -= 0.5; c.font = weight + ' ' + size + 'px Inter, sans-serif'; }
+    c.fillStyle = col; c.textAlign = align || 'center'; c.textBaseline = 'alphabetic'; c.fillText(s, x, y);
+  }
+  var SWS = {
+    ivory: { name: 'Ivory', up: ['#f4eddb', '#d2c8ab'], dn: ['#b9af92', '#a39a7d'], side: ['#8d846b', '#554e3a'], ink: '#2a251a', inkOn: '#2a251a' },
+    black: { name: 'Black', up: ['#52545b', '#1e1f23'], dn: ['#15161a', '#0b0c0e'], side: ['#0b0b0d', '#000000'], ink: '#d6d8de', inkOn: null, gloss: 1 },
+    alu: { name: 'Aluminium', up: ['#e6e8ec', '#a7abb3'], dn: ['#8f939b', '#787c85'], side: ['#5a5e65', '#34373b'], ink: '#1b1c1f', inkOn: '#1b1c1f', brush: 1 },
+    lit: { name: 'Lit lens', up: ['#3a3c42', '#1f2024'], dn: ['#2b2d32', '#16171a'], side: ['#0e0e10', '#050506'], ink: '#c9ccd2', inkOn: '#ffe5b0', lamp: 1 }
+  };
+  var PBDY = 0;
+  function pushBtn(c, x, y, w, h, label, on, styleKey) {
+    var st = SWS[styleKey] || SWS.black, th = Math.max(3, Math.min(5, h * 0.16)), cx = x + 2, cw = w - 4, ch = h - 4 - th, cy = on ? y + 2 + th - 1 : y + 2, rd = 1.2;
+    roundRect(c, x, y, w, h, 1.6); c.fillStyle = '#050506'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1; c.stroke();
+    if (!on) { roundRect(c, cx, cy + 2, cw, ch + th - 1, rd); c.fillStyle = lg(c, 0, cy + ch, 0, cy + ch + th, [[0, st.side[0]], [1, st.side[1]]]); c.fill(); }
+    roundRect(c, cx, cy, cw, ch, rd); var cols = on ? st.dn : st.up; c.fillStyle = lg(c, 0, cy, 0, cy + ch, [[0, cols[0]], [1, cols[1]]]); c.fill();
+    c.save(); roundRect(c, cx, cy, cw, ch, rd); c.clip();
+    if (st.brush && !on) { c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 0.6; for (var i = 2; i < ch; i += 2.5) { c.beginPath(); c.moveTo(cx, cy + i); c.lineTo(cx + cw, cy + i + ((i * 7) % 3 - 1) * 0.4); c.stroke(); } }
+    var eg = c.createLinearGradient(cx, 0, cx + cw, 0); eg.addColorStop(0, 'rgba(0,0,0,.34)'); eg.addColorStop(0.09, 'rgba(0,0,0,0)'); eg.addColorStop(0.91, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.4)'); c.fillStyle = eg; c.fillRect(cx, cy, cw, ch);
+    if (on) { c.fillStyle = lg(c, 0, cy, 0, cy + ch * 0.55, [[0, 'rgba(0,0,0,.55)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(cx, cy, cw, ch); }
+    else { c.fillStyle = lg(c, 0, cy, 0, cy + ch * 0.45, [[0, 'rgba(255,255,255,' + (st.gloss ? 0.4 : 0.5) + ')'], [1, 'rgba(255,255,255,0)']]); c.fillRect(cx, cy, cw, ch * 0.45); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(cx, cy + ch - 2, cw, 2); }
+    c.restore();
+    c.strokeStyle = on ? 'rgba(0,0,0,.65)' : 'rgba(255,255,255,.34)'; c.lineWidth = 1; roundRect(c, cx + 0.5, cy + 0.5, cw - 1, ch - 1, rd); c.stroke();
+    if (st.lamp) { var lw = cw * 0.5; roundRect(c, cx + (cw - lw) / 2, cy + 3, lw, 3, 0.8); c.save(); if (on) { c.shadowColor = A.c; c.shadowBlur = 8; c.fillStyle = A.l; } else c.fillStyle = '#121214'; c.fill(); c.restore(); }
+    var fs = h >= 26 ? 11 : 8; c.font = '600 ' + fs + 'px Inter, sans-serif'; var mt = c.measureText(label), dy = (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2;
+    fit(c, label, x + w / 2, cy + ch / 2 + dy + (st.lamp ? 1 : 0), fs, 600, on ? (st.inkOn || A.l) : st.ink, w - 10);
+  }
+
+  // ======================= Modern skin designer v2: main =======================
+  var BASE_DPR = DPR;
+  var $ = function (id) { return document.getElementById(id); };
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function toHex(r) { return '#' + r.map(function (v) { v = clamp(Math.round(v), 0, 255); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+  function mix(a, b, t) { var p = hexToRgb(a), q = hexToRgb(b); return toHex([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); }
+  function lum(h) { var r = hexToRgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2]; }
+  function contrast(a, b) { var l1 = lum(a), l2 = lum(b); if (l1 < l2) { var t = l1; l1 = l2; l2 = t; } return (l1 + 0.05) / (l2 + 0.05); }
+  function onCol(bg) { return lum(bg) > 0.4 ? '#14181f' : '#f7f9fc'; }
+  function rgba(h, a) { var r = hexToRgb(h); return 'rgba(' + r[0] + ',' + r[1] + ',' + r[2] + ',' + a + ')'; }
+  function knobById(id) { for (var i = 0; i < KNOBS.length; i++) if (KNOBS[i].id === id) return KNOBS[i]; return KNOBS[0]; }
+  var circ2 = circ;
+
+  // ---------- catalogues ----------
+  var FONTS = { inter: 'Inter, system-ui, sans-serif', grotesk: '"Space Grotesk", Inter, sans-serif', system: '"Segoe UI", "Open Sans", system-ui, sans-serif' };
+  var FONT_NAME = { inter: 'Inter', grotesk: 'Space Grotesk', system: 'System (Segoe UI)' };
+  var SMOOTH = ['flat', 'gradient', 'glass', 'inset'], MATERIAL = ['satin', 'brushed', 'anodised', 'powder'];
+  var FIN_NAME = { flat: 'Flat', gradient: 'Gradient', glass: 'Glass', inset: 'Inset', satin: 'Satin plastic', brushed: 'Brushed metal', anodised: 'Anodised', powder: 'Powder coat' };
+  var FIN_HINT = {
+    flat: 'Solid colour with a thin outline.', gradient: 'A soft top-to-bottom shade.', glass: 'Gradient with a light sheen on the upper half and an inner highlight line.', inset: 'Sunken look with an inner shadow.',
+    satin: FIN.satin.hint, brushed: FIN.brushed.hint, anodised: FIN.anodised.hint, powder: FIN.powder.hint
+  };
+  var COLORS = [['Deep blue', '#111b30'], ['Charcoal', '#1e1e20'], ['Aubergine', '#130f1c'], ['Forest', '#0d1711'], ['Slate', '#17181a'], ['Indigo', '#1a1430'], ['Snow', '#f3f6fb'], ['Cream paper', '#f6f1e6'],
+    ['Navy frame', '#0a1020'], ['Graphite', '#141414'], ['Black', '#08060c'], ['Ice', '#dfe5ee'], ['Paper', '#e9e2d3'],
+    ['Satin black', '#1d1c1b'], ['Silver', '#c4c8cf'], ['Champagne', '#d8c08a'], ['Gunmetal', '#4c5666'], ['Midnight blue', '#1f3a78'], ['Racing red', '#b3201f'], ['Racing green', '#1f4d3a'], ['Cream', '#e6dcc0'], ['Bronze', '#9a6a3a'], ['Copper', '#b87333'], ['Burnt orange', '#c0561e'], ['Teal', '#1f6f73'], ['Plum', '#5a2a55']];
+  var ACCS = [['Cyan', '#35e0d2'], ['Amber', '#ffb02e'], ['Magenta', '#ff4fd8'], ['Phosphor', '#3dff86'], ['Blue', '#1f6fff'], ['Red', '#ff4a3d'], ['Violet', '#9b7bff'], ['Orange', '#d9731a'], ['White', '#f4f4f4']];
+  var INKLIST = [['Auto (light or dark to suit the panel)', 'auto'], ['Ice white', '#e4ecf8'], ['Warm white', '#ece8df'], ['Lilac white', '#efe6f7'], ['Mint white', '#d8f2df'], ['Pure white', '#f4f4f4'], ['Navy ink', '#1b2433'], ['Brown ink', '#2a2418'], ['Black', '#16171a']];
+  var CENTERS = [['Cream', '#f1ecdc'], ['Red', '#d8352a'], ['Orange', '#f08a24'], ['Yellow', '#f2cf3a'], ['Green', '#3fa45a'], ['Blue', '#2f6fd0'], ['Grey', '#9a9ea6'], ['Black', '#1c1d20']];
+  var BTNS = { black: 'Plastic black', ivory: 'Plastic ivory', alu: 'Plastic aluminium', lit: 'Plastic lit lens', flat: 'Flat', outline: 'Outline', glass: 'Glass', lamp: 'Lamp bar' };
+  var PLASTIC = { black: 1, ivory: 1, alu: 1, lit: 1 };
+  var WEAR_PRESETS = [
+    { id: 'pristine', name: 'Pristine', w: { scratches: 0, edge: 0, smudge: 0, oxid: 0, patina: 0, damage: 0 } },
+    { id: 'slight', name: 'Slightly worn', w: { scratches: 0.25, edge: 0.12, smudge: 0.35, oxid: 0.05, patina: 0, damage: 0 } },
+    { id: 'worn', name: 'Well worn', w: { scratches: 0.7, edge: 0.35, smudge: 0.6, oxid: 0.25, patina: 0, damage: 0.07 } },
+    { id: 'oxidised', name: 'Oxidised', w: { scratches: 0.15, edge: 0.12, smudge: 0.2, oxid: 0.85, patina: 0, damage: 0 } },
+    { id: 'patina', name: 'Patina', w: { scratches: 0.15, edge: 0.18, smudge: 0.2, oxid: 0.35, patina: 0.8, damage: 0 } },
+    { id: 'scratched', name: 'Scratched', w: { scratches: 1, edge: 0.2, smudge: 0.3, oxid: 0.1, patina: 0, damage: 0.05 } },
+    { id: 'damaged', name: 'Damaged', w: { scratches: 0.6, edge: 0.5, smudge: 0.4, oxid: 0.3, patina: 0, damage: 0.5 } }];
+  var KNOB_PRESETS = [
+    { id: 'clean', name: 'Clean', w: { dirt: 0, scuff: 0, grease: 0, edge: 0 } },
+    { id: 'used', name: 'Used', w: { dirt: 0.15, scuff: 0.2, grease: 0.25, edge: 0.1 } },
+    { id: 'dirty', name: 'Dirty', w: { dirt: 0.85, scuff: 0.25, grease: 0.5, edge: 0.15 } },
+    { id: 'worn', name: 'Well worn', w: { dirt: 0.45, scuff: 0.7, grease: 0.45, edge: 0.4 } }];
+  var WK = ['scratches', 'edge', 'smudge', 'oxid', 'patina', 'damage'], KK = ['dirt', 'scuff', 'grease', 'edge'];
+  function wp(id) { for (var i = 0; i < WEAR_PRESETS.length; i++) if (WEAR_PRESETS[i].id === id) return clone(WEAR_PRESETS[i].w); }
+  function kp(id) { for (var i = 0; i < KNOB_PRESETS.length; i++) if (KNOB_PRESETS[i].id === id) return clone(KNOB_PRESETS[i].w); }
+  function surf(finish, color, wear, o) {
+    o = o || {}; var t = { finish: finish, color: color, ink: 'auto', patinaType: o.patinaType || 'verdigris', seed: o.seed || 7, wear: wp(wear) };
+    if (o.extra) Object.keys(o.extra).forEach(function (k) { t.wear[k] = o.extra[k]; });
+    return t;
+  }
+  function look(ch, name, note, f, p, o) {
+    var t = { character: ch, name: name, note: note, frame: f, panel: p, ink: 'auto', accent: '#35e0d2', center: '#f1ecdc', knob: 'K6', scale: 'led', knobWear: kp('clean'), btn: 'lamp', thumb: 'pill', box: 'dark', font: 'inter', radius: 8, glow: 60, edge: 50, screws: 'none', border: false, bevel: true, led: 'theme', route: 'theme' };
+    if (ch === 'vintage') Object.assign(t, { accent: '#ffa21f', knob: 'K1', scale: 'numbers', btn: 'black', thumb: 'grip', radius: 6, glow: 35, screws: 'all', border: true, font: 'grotesk', knobWear: kp('used'), led: 'red' });
+    Object.keys(o || {}).forEach(function (k) { t[k] = o[k]; }); if (o && o.kw) t.knobWear = kp(o.kw); delete t.kw; return t;
+  }
+  function M(n, nt, f, p, o) { return look('modern', n, nt, f, p, o); }
+  function V(n, nt, f, p, o) { return look('vintage', n, nt, f, p, o); }
+  var MODERN = [
+    M('Cyan on navy', 'Glass panels, cyan light, lit keys', surf('flat', '#0a1020', 'pristine'), surf('glass', '#111b30', 'pristine'), { btn: 'lamp', radius: 10, glow: 70 }),
+    M('Cyan on navy, road-worn', 'Same look after years on the road', surf('flat', '#0a1020', 'slight', { seed: 4 }), surf('glass', '#111b30', 'worn', { seed: 9 }), { btn: 'lamp', radius: 10, glow: 70, kw: 'worn', screws: 'all' }),
+    M('Brushed silver, black keys', 'Brushed metal frame, anodised plates, aluminium keys', surf('brushed', '#c4c8cf', 'slight', { seed: 5 }), surf('anodised', '#1d1e22', 'slight', { seed: 8 }), { accent: '#ff4a3d', knob: 'K7', scale: 'ticks', btn: 'alu', thumb: 'grip', radius: 5, glow: 40, screws: 'all', font: 'grotesk' }),
+    M('Magenta on black', 'Neon accent, outline keys', surf('flat', '#08060c', 'pristine'), surf('gradient', '#130f1c', 'pristine'), { accent: '#ff4fd8', knob: 'K11', scale: 'neon', center: '#1c1d20', btn: 'outline', box: 'outline', radius: 12, glow: 85, edge: 60 }),
+    M('Green phosphor', 'Lab instrument, inset plates', surf('flat', '#060b08', 'pristine'), surf('inset', '#0d1711', 'pristine'), { accent: '#3dff86', knob: 'K6', btn: 'outline', box: 'outline', thumb: 'square', radius: 4, glow: 80, edge: 55, font: 'system', center: '#1c1d20' }),
+    M('Ice and blue', 'Light, clean', surf('flat', '#dfe5ee', 'pristine'), surf('flat', '#f3f6fb', 'pristine'), { accent: '#1f6fff', knob: 'K7', scale: 'numbers', btn: 'flat', radius: 10, glow: 30, edge: 60, center: '#9a9ea6' }),
+    M('Red on carbon', 'Anodised carbon, lit lens keys', surf('anodised', '#0c0c0d', 'pristine', { seed: 2 }), surf('anodised', '#17181a', 'pristine', { seed: 3 }), { accent: '#ff4a3d', knob: 'K10', scale: 'stripes', center: '#d8352a', btn: 'lit', thumb: 'grip', radius: 6, glow: 60, font: 'grotesk', screws: 'plates' }),
+    M('Violet dusk', 'Soft purple glass', surf('flat', '#0f0b1d', 'pristine'), surf('glass', '#1a1430', 'pristine'), { accent: '#9b7bff', knob: 'K9', scale: 'ticks', btn: 'glass', radius: 14, glow: 65, edge: 45 }),
+    M('Amber studio', 'Warm graphite, amber light, aluminium caps', surf('flat', '#0e0d0b', 'pristine'), surf('gradient', '#1e1c19', 'pristine'), { accent: '#ffb02e', knob: 'K3', scale: 'ticks', btn: 'lamp', radius: 8, glow: 65, edge: 45 }),
+    M('Teal glass', 'Deep teal glass, white scale, frosted keys', surf('flat', '#06191b', 'pristine'), surf('glass', '#0d2a2d', 'pristine'), { accent: '#35e0d2', knob: 'K9', scale: 'led', btn: 'glass', radius: 14, glow: 70, edge: 40 }),
+    M('Midnight orange', 'Black and burnt orange, ring-lit knobs', surf('flat', '#09090b', 'pristine'), surf('gradient', '#15151a', 'pristine'), { accent: '#ff7a1a', knob: 'K6', scale: 'led', btn: 'outline', radius: 6, glow: 75, edge: 55 }),
+    M('Snow and graphite', 'Light plates, dark graphite frame', surf('anodised', '#141414', 'pristine', { seed: 5 }), surf('flat', '#f3f6fb', 'pristine'), { accent: '#1f6fff', knob: 'K10', scale: 'ticks', btn: 'flat', thumb: 'square', radius: 8, glow: 25, edge: 65, center: '#1c1d20' }),
+    M('Rose gold', 'Champagne metal, plum plates, warm light', surf('brushed', '#d8c08a', 'pristine', { seed: 6 }), surf('anodised', '#2a1626', 'pristine', { seed: 2 }), { accent: '#ffb6a0', knob: 'K12', scale: 'ticks', btn: 'alu', thumb: 'pill', radius: 10, glow: 45, screws: 'frame', font: 'inter' }),
+    M('Blueprint', 'Cyan line work on blue, outline everything', surf('flat', '#0b2a55', 'pristine'), surf('inset', '#0e3470', 'pristine'), { accent: '#f4f4f4', knob: 'K11', scale: 'neon', btn: 'outline', box: 'outline', radius: 2, glow: 50, edge: 75, font: 'system', center: '#0b2a55' }),
+    M('Sunrise', 'Bright warm white, orange accent, rounded', surf('flat', '#e9e2d3', 'pristine'), surf('flat', '#f6f1e6', 'pristine'), { accent: '#d9731a', knob: 'K7', scale: 'numbers', btn: 'flat', radius: 14, glow: 20, edge: 60, center: '#9a9ea6' }),
+    M('Stealth', 'All black, white light only', surf('flat', '#050506', 'pristine'), surf('flat', '#0b0b0d', 'pristine'), { accent: '#f4f4f4', knob: 'K3', scale: 'ticks', btn: 'outline', radius: 6, glow: 45, edge: 30 })
+  ];
+  var VINTAGE = [
+    V('Studio rack', 'Satin black panels, cream scale, cream-capped fluted knobs', surf('satin', '#1d1c1b', 'slight', { seed: 11 }), surf('satin', '#1d1c1b', 'slight', { seed: 11 }), {}),
+    V('Studio rack, road-worn', 'After years in a rack: worn satin black, grubby cream caps', surf('satin', '#1d1c1b', 'worn', { seed: 23 }), surf('satin', '#1d1c1b', 'worn', { seed: 24 }), { center: '#e6dcc0', kw: 'worn' }),
+    V('Brushed silver', 'Bare brushed aluminium throughout, clean', surf('brushed', '#c4c8cf', 'pristine'), surf('brushed', '#c4c8cf', 'pristine'), { accent: '#ff4a3d', knob: 'K2', btn: 'alu', kw: 'clean' }),
+    V('Road-worn silver', 'Years on tour: scratches, rubbed edges, a few pits', surf('brushed', '#c4c8cf', 'worn', { seed: 13 }), surf('brushed', '#c4c8cf', 'worn', { seed: 14 }), { accent: '#ff4a3d', knob: 'K2', btn: 'alu', kw: 'worn' }),
+    V('Black anodised', 'Matte black with a fine satin grain', surf('anodised', '#1d1e22', 'pristine'), surf('anodised', '#1d1e22', 'pristine'), { knob: 'K2', kw: 'clean' }),
+    V('Scarred black', 'Anodising cut through to bright metal, chipped edges', surf('anodised', '#1d1e22', 'damaged', { seed: 15 }), surf('anodised', '#1d1e22', 'damaged', { seed: 16 }), { knob: 'K2', kw: 'worn' }),
+    V('Copper frame, black modules', 'Brushed copper background, black anodised plates', surf('brushed', '#b87333', 'slight', { seed: 5 }), surf('anodised', '#1d1e22', 'slight', { seed: 9 }), { knob: 'K12', accent: '#ffb02e' }),
+    V('Silver frame, black modules', 'Scratched silver frame, lightly used black plates', surf('brushed', '#c4c8cf', 'worn', { seed: 14 }), surf('anodised', '#1d1e22', 'slight', { seed: 4 }), { knob: 'K2', btn: 'alu', accent: '#ff4a3d' }),
+    V('Black frame, champagne modules', 'Black anodised frame, pale gold plates, black ink', surf('anodised', '#1d1e22', 'pristine', { seed: 3 }), surf('anodised', '#d8c08a', 'slight', { seed: 16 }), { knob: 'K2', btn: 'black', accent: '#b3201f' }),
+    V('Racing red', 'Satin sprayed red, perfect', surf('powder', '#b3201f', 'pristine'), surf('powder', '#b3201f', 'pristine'), { accent: '#f4f4f4', knob: 'K2', kw: 'clean' }),
+    V('Aged cream', 'Cream coating yellowed by decades, fine scratches', surf('powder', '#e6dcc0', 'oxidised', { patinaType: 'yellowed', seed: 21, extra: { patina: 0.6, scratches: 0.3 } }), surf('powder', '#e6dcc0', 'oxidised', { patinaType: 'yellowed', seed: 22, extra: { patina: 0.6, scratches: 0.3 } }), { knob: 'K13', btn: 'ivory', accent: '#b3201f', kw: 'worn' }),
+    V('Bronze verdigris', 'Brushed bronze with green patina creeping in', surf('brushed', '#9a6a3a', 'patina', { seed: 20 }), surf('brushed', '#9a6a3a', 'patina', { seed: 21 }), { knob: 'K12', accent: '#f1ecdc', ink: '#16171a' }),
+    V('Green frame, chipped cream', 'Racing green frame, cream plates with chips and rust', surf('powder', '#1f4d3a', 'slight', { seed: 8 }), surf('powder', '#e6dcc0', 'damaged', { patinaType: 'rust', seed: 31, extra: { patina: 0.3 } }), { knob: 'K4', btn: 'ivory', accent: '#1f4d3a' }),
+    V('Blue anodised, oxidised', 'Blue dye dulled by a powdery oxide bloom', surf('anodised', '#1f3a78', 'oxidised', { seed: 19 }), surf('anodised', '#1f3a78', 'oxidised', { seed: 20 }), { knob: 'K2', accent: '#f4f4f4' }),
+    V('Paper, ivory keys', 'Warm satin panels, ivory plastic keys, lightly worn', surf('satin', '#e9e2d3', 'slight', { seed: 6 }), surf('satin', '#f6f1e6', 'slight', { seed: 12 }), { accent: '#d9731a', knob: 'K13', btn: 'ivory', thumb: 'square', glow: 15, edge: 70 }),
+    V('Walnut and brass', 'Dark bronze plates, brass knobs, warm light', surf('brushed', '#4a3220', 'slight', { seed: 7 }), surf('anodised', '#1d1812', 'slight', { seed: 3 }), { knob: 'K15', accent: '#ffb02e', btn: 'black' })
+  ];
+  var LOOKS = MODERN.concat(VINTAGE);
+  var KEY = 'ddd1020-skin-v5';
+  var ST;
+  function validSurf(o, d) {
+    var t = clone(d), hex = /^#[0-9a-fA-F]{6}$/; if (!o || typeof o !== 'object') return t;
+    if (SMOOTH.concat(MATERIAL).indexOf(o.finish) >= 0) t.finish = o.finish; if (hex.test(o.color)) t.color = o.color;
+    if (['verdigris', 'rust', 'yellowed'].indexOf(o.patinaType) >= 0) t.patinaType = o.patinaType; if (+o.seed >= 1 && +o.seed <= 99999) t.seed = Math.round(+o.seed);
+    if (o.wear) WK.forEach(function (k) { var x = +o.wear[k]; if (x >= 0 && x <= 1) t.wear[k] = x; });
+    return t;
+  }
+  function validate(o) {
+    var t = clone(MODERN[0]), hex = /^#[0-9a-fA-F]{6}$/; if (!o || typeof o !== 'object') return t;
+    t.frame = validSurf(o.frame, t.frame); t.panel = validSurf(o.panel, t.panel);
+    if (o.ink === 'auto' || hex.test(o.ink)) t.ink = o.ink; ['accent', 'center'].forEach(function (k) { if (hex.test(o[k])) t[k] = o[k]; });
+    var L = { scale: ['numbers', 'ticks', 'stripes', 'led', 'neon'], btn: Object.keys(BTNS), thumb: ['grip', 'pill', 'square'], box: ['dark', 'outline', 'plain'], font: ['inter', 'grotesk', 'system'], screws: ['none', 'plates', 'frame', 'all'] };
+    Object.keys(L).forEach(function (k) { if (L[k].indexOf(o[k]) >= 0) t[k] = o[k]; });
+    if (KNOBS.some(function (k) { return k.id === o.knob; })) t.knob = o.knob;
+    ['radius:0:14', 'glow:0:100', 'edge:0:100'].forEach(function (s) { var p = s.split(':'), v = +o[p[0]]; if (v >= +p[1] && v <= +p[2]) t[p[0]] = v; });
+    if (o.knobWear) KK.forEach(function (k) { var x = +o.knobWear[k]; if (x >= 0 && x <= 1) t.knobWear[k] = x; });
+    t.led = o.led === 'red' ? 'red' : 'theme'; t.route = ['black', 'white'].indexOf(o.route) >= 0 ? o.route : 'theme'; t.character = o.character === 'vintage' ? 'vintage' : 'modern'; t.red10 = !!o.red10; t.border = !!o.border; t.bevel = o.bevel !== false; t.name = typeof o.name === 'string' ? o.name.slice(0, 40) : ''; t.note = '';
+    return t;
+  }
+  var SK = { modern: clone(MODERN[0]), vintage: clone(VINTAGE[0]) }; ST = SK.modern;
+  try { var raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.modern && raw.vintage) { SK.modern = validate(raw.modern); SK.vintage = validate(raw.vintage); SK.modern.character = 'modern'; SK.vintage.character = 'vintage'; ST = SK[raw.active === 'vintage' ? 'vintage' : 'modern']; } } catch (e) { }
+  function persist() { SK[ST.character] = ST; try { localStorage.setItem(KEY, JSON.stringify({ active: ST.character, modern: SK.modern, vintage: SK.vintage })); } catch (e) { } }
+  var TARGET = 'panel';
+  function cur() { return ST[TARGET]; }
+
+  var HDR_MODE = [719, 785], HDR_MM = [505, 575, 645];
+  var PV = { mm: 0, keys: false, route: 0, modern: 1, lit: true, top: 'routing' };
+  var RN = ['PARALLEL', 'SERIAL', 'CROSS FB', 'OPEN FB'], RNL = ['Parallel', 'Serial', 'Cross FB', 'Open FB'];
+  var TAPN = ['Off', 'A +Mix', 'A −Mix', 'B +Mix', 'B −Mix', 'A Direct', 'B Direct', 'A Effect', 'B Effect'];
+  var DEFTAPS = [[1, 0, 3], [3, 0, 4], [1, 0, 3], [2, 0, 1]];
+  var DET = [50.25, 126.75, 203.25, 279.75], SX = [0, 116, 316, 476, 656];
+
+  function derive(st) {
+    var pc = st.panel.color, dark = lum(pc) < 0.3;
+    var d = { st: st, frame: st.frame.color, panel: pc, acc: st.accent, dark: dark, inkAuto: st.ink === 'auto' };
+    d.ink = st.ink === 'auto' ? (dark ? '#ece8dc' : '#1d1d20') : st.ink;
+    d.dim = mix(d.ink, pc, 0.45); d.cap = mix(d.ink, pc, 0.12);
+    d.edge = mix(pc, d.ink, 0.05 + 0.25 * st.edge / 100);
+    d.box = dark ? mix(pc, '#000000', 0.5) : '#ffffff';
+    d.glow = st.glow / 100; d.f = FONTS[st.font]; d.accOn = onCol(st.accent); d.r = st.radius; d.capY = st.scale === 'numbers' ? 57 : 62;
+    d.led = st.led === 'red' ? '#ff2a1f' : st.accent; d.rt = st.route === 'black' ? '#111214' : st.route === 'white' ? '#f4f4f4' : st.accent;
+    return d;
+  }
+  function txt(c, d, s, x, y, px, wt, col, al, ls) {
+    c.font = wt + ' ' + px + 'px ' + d.f; c.fillStyle = col; c.textBaseline = 'alphabetic'; c.textAlign = al || 'left';
+    ls = ls || 0; if ('letterSpacing' in c) { c.letterSpacing = ls + 'px'; if (al === 'center') x += ls / 2; if (al === 'right') x += ls; }
+    c.fillText(s, x, y); if ('letterSpacing' in c) c.letterSpacing = '0px';
+  }
+  function tw(c, d, s, px, wt, ls) { c.font = wt + ' ' + px + 'px ' + d.f; if ('letterSpacing' in c) c.letterSpacing = (ls || 0) + 'px'; var w = c.measureText(s).width; if ('letterSpacing' in c) c.letterSpacing = '0px'; return w; }
+  function glowFill(c, d, col, amt, fn) { c.save(); if (d.glow > 0) { c.shadowColor = col; c.shadowBlur = amt * d.glow; } fn(); c.restore(); }
+  // ---------- surfaces (frame and plates), with wear ----------
+  function paintSurface(c, d, x, y, w, h, T, seedAdd, radius) {
+    if (MATERIAL.indexOf(T.finish) >= 0) { paintRegion(c, x, y, w, h, T, seedAdd, radius); return; }
+    var base = T.color, fill = base;
+    rr(c, x, y, w, h, radius); c.fillStyle = base; c.fill();
+    if (T.finish === 'gradient' || T.finish === 'glass') { rr(c, x, y, w, h, radius); c.fillStyle = lg(c, 0, y, 0, y + h, [[0, mix(base, '#ffffff', lum(base) < 0.3 ? 0.08 : 0.5)], [1, mix(base, '#000000', lum(base) < 0.3 ? 0.2 : 0.06)]]); c.fill(); }
+    if (T.finish === 'inset') { rr(c, x, y, w, h, radius); c.fillStyle = lg(c, 0, y, 0, y + h, [[0, mix(base, '#000000', 0.3)], [0.1, base], [1, mix(base, '#000000', 0.05)]]); c.fill(); }
+    if (T.finish === 'glass') {
+      var dk = lum(base) < 0.3;
+      c.save(); rr(c, x + 1, y + 1, w - 2, h - 2, Math.max(0, radius - 1)); c.clip();
+      c.fillStyle = lg(c, 0, y, 0, y + h * 0.45, [[0, 'rgba(255,255,255,' + (dk ? 0.07 : 0.5) + ')'], [1, 'rgba(255,255,255,0)']]); c.fillRect(x, y, w, h * 0.45);
+      c.strokeStyle = 'rgba(255,255,255,' + (dk ? 0.1 : 0.7) + ')'; c.lineWidth = 1; rr(c, x + 1.5, y + 1.5, w - 3, h - 3, Math.max(0, radius - 1.5)); c.stroke(); c.restore();
+    }
+    if (T.finish === 'inset') { c.save(); rr(c, x + 1, y + 1, w - 2, h - 2, Math.max(0, radius - 1)); c.clip(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 3; rr(c, x, y, w, h, radius); c.stroke(); c.restore(); }
+    var any = false; WK.forEach(function (k) { if (T.wear[k] > 0.005) any = true; });
+    if (any) {
+      c.save(); rr(c, x, y, w, h, radius); c.clip(); c.translate(x, y);
+      var T2 = { finish: 'satin', color: base, ink: 'auto', patinaType: T.patinaType, seed: T.seed + seedAdd, wear: T.wear };
+      wear(c, w, h, T2, ctxFor(T2)); c.restore();
+    }
+  }
+  function plate(c, d, x, y, w, h, i) {
+    var st = d.st, r = st.radius, T = st.panel;
+    c.save(); c.shadowColor = 'rgba(0,0,0,' + (d.dark ? 0.6 : 0.25) + ')'; c.shadowBlur = 10; c.shadowOffsetY = 3; rr(c, x, y, w, h, r); c.fillStyle = '#000'; c.fill(); c.restore();
+    paintSurface(c, d, x, y, w, h, T, (i + 1) * 101, r);
+    rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); c.strokeStyle = d.dark ? 'rgba(0,0,0,.65)' : mix(d.panel, '#000000', 0.35); c.lineWidth = 1.2; c.stroke();
+    if (st.bevel) { c.save(); rr(c, x + 1.5, y + 1.5, w - 3, h - 3, Math.max(0, r - 1)); c.clip(); c.strokeStyle = 'rgba(255,255,255,' + (d.dark ? 0.12 : 0.55) + ')'; c.lineWidth = 1.2; rr(c, x + 1.5, y + 1.5, w - 3, h - 3, Math.max(0, r - 1)); c.stroke(); c.restore(); }
+    c.strokeStyle = mix(d.panel, d.edge, 1); c.globalAlpha = 0.35 + 0.5 * st.edge / 100; c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); c.stroke(); c.globalAlpha = 1;
+    if (st.border) { c.strokeStyle = d.dim; c.lineWidth = 0.9; rr(c, x + 7, y + 7, w - 14, h - 14, Math.max(0, r - 3)); c.stroke(); }
+    if (st.screws === 'plates' || st.screws === 'all') [[10, 10], [w - 10, 10], [10, h - 10], [w - 10, h - 10]].forEach(function (p) { screw(c, x + p[0], y + p[1], 3.2); });
+  }
+  function background(c, d, W, H, layout) {
+    var st = d.st;
+    paintSurface(c, d, 0, 0, W, H, st.frame, 0, 0);
+    c.fillStyle = lg(c, 0, 0, 0, H, [[0, 'rgba(255,255,255,' + (lum(st.frame.color) < 0.3 ? 0.04 : 0.3) + ')'], [1, 'rgba(0,0,0,' + (lum(st.frame.color) < 0.3 ? 0.25 : 0.05) + ')']]); c.fillRect(0, 0, W, H);
+    if (st.screws === 'frame' || st.screws === 'all') [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(function (p) { screw(c, p[0], p[1], 5); });
+    layout.forEach(function (p, i) { plate(c, d, p[0], p[1], p[2], p[3], i); });
+  }
+
+  // ---------- controls ----------
+  function vbox(c, d, cx, y, label) {
+    var st = d.st, w = 60, h = 22, x = cx - w / 2, r = Math.min(4, st.radius);
+    if (st.box === 'dark') { rr(c, x, y, w, h, r); c.fillStyle = d.box; c.fill(); c.strokeStyle = d.edge; c.lineWidth = 1; c.stroke(); }
+    else if (st.box === 'outline') { rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); c.strokeStyle = mix(d.edge, d.ink, 0.15); c.lineWidth = 1; c.stroke(); }
+    txt(c, d, label, cx, y + 15, 12, 500, st.box === 'dark' && !d.dark ? '#14181f' : d.ink, 'center');
+  }
+  var PBDY_ = 0;
+  function btn(c, d, x, y, w, h, label, on, px) {
+    if (BK) return;
+    var st = d.st, k = st.btn, acc = d.acc, r = Math.min(st.radius, 6);
+    px = px || 11; on = on || PV.keys;
+    if (PLASTIC[k]) { pushBtn(c, x, y, w, h, label, on, k); return; }
+    var off = mix(d.panel, d.ink, d.dark ? 0.12 : 0.08), tcol = d.ink;
+    if (k === 'flat') { rr(c, x, y, w, h, r); if (on) { glowFill(c, d, acc, 12, function () { c.fillStyle = acc; c.fill(); }); tcol = d.accOn; } else { c.fillStyle = off; c.fill(); c.strokeStyle = d.edge; c.lineWidth = 1; c.stroke(); } }
+    else if (k === 'outline') { rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); if (on) { glowFill(c, d, acc, 10, function () { c.strokeStyle = acc; c.lineWidth = 1.5; c.stroke(); }); c.fillStyle = rgba(acc, 0.14); c.fill(); tcol = acc; } else { c.strokeStyle = mix(d.edge, d.ink, 0.25); c.lineWidth = 1; c.stroke(); } }
+    else if (k === 'glass') {
+      rr(c, x, y, w, h, r);
+      if (on) { glowFill(c, d, acc, 12, function () { c.fillStyle = lg(c, 0, y, 0, y + h, [[0, mix(acc, '#ffffff', 0.25)], [1, mix(acc, '#000000', 0.15)]]); c.fill(); }); tcol = d.accOn; }
+      else { c.fillStyle = lg(c, 0, y, 0, y + h, [[0, mix(d.panel, d.ink, 0.2)], [1, mix(d.panel, '#000000', 0.12)]]); c.fill(); c.strokeStyle = d.edge; c.lineWidth = 1; c.stroke(); }
+      c.save(); rr(c, x, y, w, h, r); c.clip(); c.fillStyle = 'rgba(255,255,255,' + (on ? 0.22 : 0.12) + ')'; c.fillRect(x, y, w, h * 0.45); c.restore();
+    } else {
+      rr(c, x, y, w, h, r); c.fillStyle = mix(d.panel, d.dark ? '#000000' : '#ffffff', d.dark ? 0.25 : 0.4); c.fill(); c.strokeStyle = d.edge; c.lineWidth = 1; c.stroke();
+      var bw = w * 0.45; rr(c, x + (w - bw) / 2, y + 3, bw, 2.5, 1);
+      if (on) { glowFill(c, d, acc, 10, function () { c.fillStyle = acc; c.fill(); }); } else { c.fillStyle = mix(d.panel, d.ink, 0.2); c.fill(); }
+    }
+    txt(c, d, label, x + w / 2, y + h / 2 + px * 0.36, px, 600, tcol, 'center', 0.3);
+  }
+  function plasticText(d) { return PLASTIC[d.st.btn]; }
+  function ledDot(c, d, x, y, on, col) {
+    if (BK) return;
+    col = col || d.led; c.fillStyle = mix(d.dark ? '#000000' : d.panel, col, 0.18); circ(c, x, y, 8); c.fill();
+    if (on) glowFill(c, d, col, 16, function () { c.fillStyle = rg(c, x - 2, y - 2, 1, x, y, 8, [[0, mix(col, '#ffffff', 0.6)], [0.5, col], [1, mix(col, '#000000', 0.25)]]); circ(c, x, y, 7); c.fill(); });
+    c.strokeStyle = d.dark ? 'rgba(0,0,0,.7)' : 'rgba(0,0,0,.25)'; c.lineWidth = 1; circ(c, x, y, 8); c.stroke();
+  }
+  function meter(c, d, x, y, n) {
+    var w = 14, h = 66, cols = ['#ff4d3d', '#ff4d3d', '#3fe28a', '#3fe28a'], sh = h / 4, bgc = d.dark ? '#05080c' : '#2a2f38';
+    rr(c, x, y, w, h, 4); c.fillStyle = bgc; c.fill();
+    c.save(); rr(c, x, y, w, h, 4); c.clip();
+    for (var i = 0; i < 4; i++) {
+      var lit = PV.lit && (3 - i) < n, col = cols[i], yy = y + i * sh;
+      c.fillStyle = mix(bgc, col, 0.2); c.fillRect(x, yy, w, sh);
+      if (lit) { c.save(); c.shadowColor = col; c.shadowBlur = 10 * d.glow; c.fillStyle = col; c.fillRect(x + 1, yy, w - 2, sh); c.restore(); c.fillStyle = col; c.fillRect(x, yy, w, sh); }
+    }
+    c.restore(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 4); c.stroke();
+  }
+  function thumb(c, d, x, y) {
+    var k = d.st.thumb;
+    if (k === 'grip') {
+      rr(c, x - 11, y - 10, 22, 20, 2); c.fillStyle = lg(c, 0, y - 10, 0, y + 10, [[0, mix(d.ink, d.panel, 0.25)], [1, mix(d.ink, d.panel, 0.6)]]); c.fill(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.35)'; for (var i = -7; i <= 7; i += 3) { c.beginPath(); c.moveTo(x + i + 0.5, y - 7); c.lineTo(x + i + 0.5, y + 7); c.stroke(); }
+    } else if (k === 'pill') { glowFill(c, d, d.acc, 12, function () { rr(c, x - 11, y - 7, 22, 14, 7); c.fillStyle = d.acc; c.fill(); }); c.fillStyle = 'rgba(255,255,255,.35)'; rr(c, x - 8, y - 5, 16, 4, 2); c.fill(); }
+    else { glowFill(c, d, d.acc, 10, function () { rr(c, x - 8, y - 9, 16, 18, 2); c.fillStyle = d.acc; c.fill(); }); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x, y + 6); c.stroke(); }
+  }
+  function slider(c, d, xs, yc, on, labels, below, px) {
+    var x1 = xs[0], x2 = xs[xs.length - 1];
+    rr(c, x1, yc - 3, x2 - x1, 6, 3); c.fillStyle = d.dark ? '#05080c' : mix(d.panel, '#000000', 0.25); c.fill(); c.strokeStyle = d.edge; c.lineWidth = 1; c.stroke();
+    xs.forEach(function (x) { c.fillStyle = mix(d.panel, d.ink, 0.35); c.fillRect(x - 0.5, yc - 7, 1, 14); });
+    if (BK) return;
+    thumb(c, d, xs[on], yc);
+    xs.forEach(function (x, i) { txt(c, d, labels[i], x, below ? yc + 22 : yc - 17, px || 9, i === on ? 700 : 500, i === on ? d.ink : d.dim, 'center', 0.7); });
+  }
+  var KSEQ = 0;
+  function knobAt(c, d, cx, cy, v, label, val) {
+    txt(c, d, label, cx, cy - (d.st.scale === 'numbers' ? 36 : 30), 9.5, 600, d.cap, 'center', 0.9);
+    if (!BK) { var K = knobById(d.st.knob); K.draw(c, cx, cy, 56, v, (-150 + 300 * v / 10) * DEG);
+      if (!THUMB_MODE) knobWearOverlay(c, cx, cy, 56, d.st.knobWear, ++KSEQ); }
+    vbox(c, d, cx, cy + 28, BK ? '' : val);
+  }
+  var THUMB_MODE = false, BK = false;   // BK: background bake, leaves out everything the plugin draws live
+
+  function unitPaint(c, d, y0, u) {
+    txt(c, d, u === 'A' ? 'DELAY A' : 'DELAY B', 46, y0 + 31, 21, 700, d.ink, 'left', 0.2);
+    for (var i = 1; i < 5; i++) { c.fillStyle = d.edge; c.fillRect(16 + SX[i], y0 + 56, 1, 124); }
+    [['INPUT', 16 + 69], ['DELAY TIME', 16 + SX[1] + 79], ['REGENERATION', 16 + SX[2] + 80], ['MODULATION', 16 + SX[3] + 80], ['OUTPUT', 16 + SX[4] + 80]].forEach(function (k) { txt(c, d, k[0], k[1], y0 + d.capY, 10, 600, d.ink, 'center', 1.4); });
+    var cy = y0 + 107;
+    meter(c, d, 30, y0 + 67, BK ? 0 : (u === 'A' ? 2 : 3));
+    knobAt(c, d, 85, cy, 7, 'LEVEL', '7.0');
+    knobAt(c, d, 178, cy, 4.2, 'TIME (MS)', '64 ms'); knobAt(c, d, 244, cy, 5, 'FACTOR', '×0.50');
+    btn(c, d, 16 + SX[1] + 147, y0 + 85, 40, 20, 'TAP', false, 10); btn(c, d, 16 + SX[1] + 147, y0 + 109, 40, 20, 'SYNC', false, 10);
+    knobAt(c, d, 379, cy, 3, 'FEEDBACK', '3.0'); knobAt(c, d, 445, cy, 5, 'FILTER', 'Off');
+    knobAt(c, d, 539, cy, 0.4, 'INTENSITY', '0.0'); knobAt(c, d, 605, cy, 3, 'FREQUENCY', '3.0');
+    ledDot(c, d, 650, cy, PV.lit && u === 'A');
+    knobAt(c, d, 719, cy, 10, 'DIRECT', '10.0'); knobAt(c, d, 785, cy, 5, 'EFFECT', '5.0');
+  }
+  function dynPaint(c, d, y0) {
+    var x0 = 846, cy = y0 + 107;
+    txt(c, d, 'DYNAMIC DELAY', x0 + 113, y0 + d.capY, 10, 600, d.ink, 'center', 1.4);
+    knobAt(c, d, x0 + 47, cy, 0, 'AMOUNT', '0 %'); knobAt(c, d, x0 + 113, cy, 5, 'THRESHOLD', '−30 dB'); knobAt(c, d, x0 + 179, cy, 3.3, 'RELEASE', '300 ms');
+    ledDot(c, d, x0 + 226, cy, PV.lit);
+    c.fillStyle = d.edge; c.fillRect(1087, y0 + 46, 1, 122);
+    ['A↔B', 'A→B', '♪.', 'φ'].forEach(function (s, i) { var yc = y0 + [59, 90, 124, 155][i]; btn(c, d, 1127 - 30, yc - 13, 60, 26, s, false, 13); });
+  }
+
+  // ---------- routing diagram: geometry first, so it can be checked for lines crossing text ----------
+  function routeGeom(m, tp, meas) {
+    var ya = 26, yb = 82, ym = 54, bx = 143, N = DET[0], TX = DET[3], P = [], S = { A: { r: 187, y: ya }, B: { r: 187, y: yb } };
+    function L(pts, col, w, dash) { P.push({ k: 'line', pts: pts, col: col, w: w || 1.6, dash: dash }); }
+    function CV(a) { var pts = []; for (var i = 0; i <= 16; i++) { var t = i / 16, u = 1 - t; pts.push([u * u * u * a[0] + 3 * u * u * t * a[2] + 3 * u * t * t * a[4] + t * t * t * a[6], u * u * u * a[1] + 3 * u * u * t * a[3] + 3 * u * t * t * a[5] + t * t * t * a[7]]); } P.push({ k: 'line', pts: pts, col: null, w: 1.6, curve: 1 }); }
+    function H(x, y, dir, col, hollow) { P.push({ k: 'head', x: x, y: y, dir: dir, col: col, hollow: hollow }); }
+    function B(x, y, t) { P.push({ k: 'blk', x: x, y: y, t: t }); }
+    function T(x, y, s, px, wt, al, col) { P.push({ k: 'txt', x: x, y: y, s: s, px: px, wt: wt, al: al || 'left', col: col || 'dim', w: meas(s, px, wt) }); }
+    var laneBase = 10;
+    if (m === 0) { B(bx, ya, 'A'); B(bx, yb, 'B'); L([[N, ya], [bx, ya]]); L([[N, yb], [bx, yb]]); T(N - 12, ya - 5, 'IN L', 9.5, 500); T(N - 12, yb - 5, 'IN R', 9.5, 500); }
+    if (m === 1) { S = { A: { r: 120, y: ym }, B: { r: 202, y: ym } }; B(76, ym, 'A'); B(158, ym, 'B'); L([[N, ym], [76, ym]]); L([[120, ym], [151, ym]]); H(158, ym, 1); T(N - 12, ym - 5, 'IN', 9.5, 500); }
+    if (m === 2) { B(bx, ya, 'A'); B(bx, yb, 'B'); L([[N, ya], [bx, ya]]); T(N - 12, ya - 5, 'IN', 9.5, 500);
+      L([[187, ya + 7], [199, ya + 7], [199, ya + 14], [131, yb - 14], [131, yb - 7], [143, yb - 7]]); L([[187, yb - 7], [199, yb - 7], [199, yb - 14], [131, ya + 14], [131, ya + 7], [143, ya + 7]]); }
+    if (m === 3) { laneBase = 24; B(bx, ya, 'A'); B(bx, yb, 'B'); L([[N, ya], [bx, ya]]); T(N - 12, ya - 5, 'IN', 9.5, 500);
+      CV([187, ya + 7, 212, ya + 7, 212, yb - 7, 194, yb - 7]); H(187, yb - 7, -1); CV([143, yb - 7, 118, yb - 7, 118, ya + 7, 136, ya + 7]); H(143, ya + 7, 1); }
+    var rows = [ya, ym, yb], LB = ['L', 'C', 'R'], grp = { A: [], B: [] };
+    tp.forEach(function (t, i) { var k = TAPN[t][0]; if ((k === 'A' || k === 'B') && TAPN[t] !== 'Off') grp[k].push(i); });
+    tp.forEach(function (t, i) {
+      var name = TAPN[t], k = name[0], src = (k === 'A' || k === 'B') ? S[k] : null, py = rows[i], mixk = name.indexOf('Mix') >= 0;
+      if (src) {
+        var g = grp[k], n = g.length, gi = g.indexOf(i), sy = src.y, lane = src.r + laneBase + (k === 'B' ? 6 : 0) + (m === 2 || m === 3 ? i * 6 : 0);
+        if (m < 2 && n > 1) sy = src.y + (n === 2 ? [-7, 7][gi] : [-7, 0, 7][gi]);
+        var pts = [[src.r, sy]]; if (sy !== py) { pts.push([lane, sy]); pts.push([lane, py]); } pts.push([TX - 7, py]);
+        P.push({ k: 'line', pts: pts, col: mixk ? 'acc' : 'accSoft', w: 1.5, dash: name.indexOf('Direct') >= 0 ? [3, 2] : null });
+      }
+      H(TX, py, 1, mixk ? 'acc' : 'accSoft', !src);
+      T(TX - 9, py - 4, name, 9.5, 500, 'right', src ? 'ink' : 'dim');
+      T(TX + 9, py + 4, LB[i], 11, 700, 'left', src ? 'ink' : 'dim');
+    });
+    return P;
+  }
+  function segHitsRect(a, b, r) {   // segment a-b vs rectangle r = [x0,y0,x1,y1]
+    var t0 = 0, t1 = 1, dx = b[0] - a[0], dy = b[1] - a[1], p = [-dx, dx, -dy, dy], q = [a[0] - r[0], r[2] - a[0], a[1] - r[1], r[3] - a[1]];
+    for (var i = 0; i < 4; i++) { if (p[i] === 0) { if (q[i] < 0) return false; } else { var t = q[i] / p[i]; if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } }
+    return true;
+  }
+  function routeConflicts(m, tp, meas) {
+    var P = routeGeom(m, tp, meas), n = 0, boxes = [];
+    P.forEach(function (p) { if (p.k === 'txt') { var x0 = p.al === 'right' ? p.x - p.w : p.x; boxes.push([x0 - 1, p.y - p.px * 0.78, x0 + p.w + 1, p.y + p.px * 0.2, p]); } });
+    P.forEach(function (p) { if (p.k !== 'line') return; for (var i = 0; i < p.pts.length - 1; i++) boxes.forEach(function (b) { if (segHitsRect(p.pts[i], p.pts[i + 1], b)) n++; }); });
+    for (var i = 0; i < boxes.length; i++) for (var j = i + 1; j < boxes.length; j++) { var a = boxes[i], b = boxes[j]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) n++; }
+    return n;
+  }
+  function routePaint(c, d, y0) {
+    var x0 = 846, ox = x0, oy = y0 + 26;
+    txt(c, d, 'ROUTING', x0 + 165, y0 + 20, 10, 600, d.ink, 'center', 1.4);
+    var meas = function (s, px, wt) { return tw(c, d, s, px, wt, 0); };
+    var P = BK ? [] : routeGeom(PV.route, DEFTAPS[PV.route], meas);
+    var colOf = function (k) { return k === 'acc' || k == null ? d.rt : k === 'accSoft' ? (d.st.route === 'theme' ? mix(d.acc, d.ink, 0.5) : mix(d.rt, d.panel, 0.35)) : k === 'ink' ? d.ink : d.dim; };
+    P.forEach(function (p) {
+      if (p.k === 'line') { c.beginPath(); p.pts.forEach(function (q, i) { if (i) c.lineTo(ox + q[0], oy + q[1]); else c.moveTo(ox + q[0], oy + q[1]); }); c.strokeStyle = colOf(p.col); c.lineWidth = p.w; c.lineJoin = 'round'; c.setLineDash(p.dash || []); c.stroke(); c.setLineDash([]); }
+      else if (p.k === 'head') { var dir = p.dir, x = ox + p.x, y = oy + p.y; c.beginPath(); c.moveTo(x - 7 * dir, y - 3.5); c.lineTo(x, y); c.lineTo(x - 7 * dir, y + 3.5); c.closePath(); if (p.hollow) { c.fillStyle = d.panel; c.fill(); c.strokeStyle = d.dim; c.lineWidth = 1; c.stroke(); } else { c.fillStyle = colOf(p.col); c.fill(); } }
+      else if (p.k === 'blk') { rr(c, ox + p.x, oy + p.y - 12, 44, 24, Math.min(4, d.st.radius)); c.fillStyle = d.dark ? mix(d.panel, '#000000', 0.35) : '#ffffff'; c.fill(); c.strokeStyle = mix(d.edge, d.ink, 0.25); c.lineWidth = 1; c.stroke(); txt(c, d, p.t, ox + p.x + 22, oy + p.y + 4.5, 13, 600, d.dark ? d.ink : '#14181f', 'center'); }
+      else txt(c, d, p.s, ox + p.x, oy + p.y, p.px, p.wt, colOf(p.col), p.al);
+    });
+    slider(c, d, DET.map(function (v) { return x0 + v; }), y0 + 150, PV.route, RN, true, 9);
+  }
+  function headerPaint(c, d) {
+    var st = d.st;
+    txt(c, d, 'DDD-1020', 24, 46, 38, 800, d.acc, 'left', 0.2);
+    var w = tw(c, d, 'DDD-1020', 38, 800, 0.2);
+    var fi = lum(st.frame.color) < 0.3 ? '#dfe5ee' : '#2a2f38'; if (st.ink !== 'auto') fi = st.ink;
+    txt(c, d, 'DUAL DIGITAL DELAY', 24 + w + 14, 46, 13, 500, mix(fi, st.frame.color, 0.2), 'left', 3.9);
+    var d2 = Object.create(d); d2.ink = fi; d2.dim = mix(fi, st.frame.color, 0.45); d2.dark = lum(st.frame.color) < 0.3; d2.panel = st.frame.color; d2.edge = mix(st.frame.color, fi, 0.25);
+    slider(c, d2, HDR_MODE, 41, PV.modern, ['VINTAGE', 'MODERN'], false, 9);
+    slider(c, d2, HDR_MM, 41, PV.mm, ['SEPARATE', 'IN PHASE', 'OUT PHASE'], false, 9);
+    txt(c, d2, 'CHARACTER', 752, 60, 9, 600, d2.dim, 'center', 1.4); txt(c, d2, 'MOD MODE', HDR_MM[1], 60, 9, 600, d2.dim, 'center', 1.4);
+    var x = 854, y = 27, h = 28;
+    btn(c, d2, x, y, 24, h, '◀', false, 9); x += 26;
+    var nw = 314 - 24 - 24 - 40 - 40 - 2 - 2 - 4 - 2 - 2 - 2;
+    rr(c, x, y, nw, h, Math.min(4, st.radius)); c.fillStyle = d2.dark ? mix(st.frame.color, '#000000', 0.3) : '#ffffff'; c.fill(); c.strokeStyle = d2.edge; c.lineWidth = 1; c.stroke();
+    if (!BK) txt(c, d2, 'Init', x + nw / 2, y + 19, 13, 500, d2.dark ? fi : '#14181f', 'center'); x += nw + 2;
+    btn(c, d2, x, y, 24, h, '▶', false, 9); x += 24 + 6;
+    btn(c, d2, x, y, 40, h, 'SAVE', false, 10); x += 42; btn(c, d2, x, y, 40, h, 'LOAD', false, 10);
+  }
+  var W0 = 1192, H0 = 472;
+  function layoutRects() { return [[16, 64, 818, 190], [16, 266, 818, 190], [846, 64, 330, 190], [846, 266, 330, 190]]; }
+  var bgCache = null, bgKey = '';
+  function paintScene(cv, st, q, thumbs, bk) {
+    var d = derive(st); setAccent(st.accent); setScale(st.scale); setCenter(st.center); setRed10(st.red10); setInkDark(!d.dark);
+    var saveDPR = DPR; DPR = q; THUMB_MODE = !!thumbs; KSEQ = 0; BK = !!bk;
+    cv.width = Math.round(W0 * q); cv.height = Math.round(H0 * q);
+    var c = cv.getContext('2d'); c.setTransform(q, 0, 0, q, 0, 0);
+    var key = JSON.stringify([st.frame, st.panel, st.radius, st.edge, st.bevel, st.border, st.screws, q, thumbs, st.ink === 'auto' ? 0 : st.ink]);
+    if (!thumbs && bgCache && bgKey === key) c.drawImage(bgCache, 0, 0, W0, H0);
+    else {
+      var oc = document.createElement('canvas'); oc.width = cv.width; oc.height = cv.height; var o = oc.getContext('2d'); o.setTransform(q, 0, 0, q, 0, 0);
+      background(o, d, W0, H0, layoutRects()); c.drawImage(oc, 0, 0, W0, H0); if (!thumbs) { bgCache = oc; bgKey = key; }
+    }
+    headerPaint(c, d); unitPaint(c, d, 64, 'A'); unitPaint(c, d, 266, 'B');
+    var top = PV.top === 'routing';
+    routePaint(c, d, top ? 64 : 266); dynPaint(c, d, top ? 266 : 64);
+    DPR = saveDPR; THUMB_MODE = false; BK = false;
+  }
+
+
+  // ---------- bake: everything the plugin draws from images (background, dial filmstrip, keys, lamps, thumbs, meter) ----------
+  // the shorter of a PNG and a high-quality JPG (for pictures without transparent parts)
+  function smallest(cv) { var p = cv.toDataURL('image/png'), j = cv.toDataURL('image/jpeg', 0.95); return j.length < p.length ? j : p; }
+  // All pictures of one skin, at 2x. The names are the ones the plugin asks for (Source/Skin.h).
+  function bakeSkin(st) {
+    var d = derive(st), q = 2, out = {}, svPV = { keys: PV.keys, lit: PV.lit, mm: PV.mm, modern: PV.modern };
+    function prep() { setAccent(st.accent); setScale(st.scale); setCenter(st.center); setRed10(st.red10); setInkDark(!d.dark); DPR = q; }
+    var sdpr = DPR; prep(); PV.keys = false; PV.lit = true;
+    var cv = document.createElement('canvas'); PV.lit = false; paintScene(cv, st, q, false, true); out.panel = smallest(cv); PV.lit = true; prep();
+    // dial: all positions side by side, cut to the part that is used
+    var N = 101, S = 88, K = knobById(st.knob); if (st.scale === 'numbers') setScale('none');       // the plugin prints the numbers itself
+    function dial(size) {
+      var fs = document.createElement('canvas'); fs.width = size * N; fs.height = size;
+      var fc = fs.getContext('2d', { willReadFrequently: true });
+      for (var i = 0; i < N; i++) {
+        var v = 10 * i / (N - 1), o = (size - S * q) / 2;
+        fc.save(); fc.beginPath(); fc.rect(i * size, 0, size, size); fc.clip(); fc.transform(q, 0, 0, q, i * size + o, o);
+        K.draw(fc, S / 2, S / 2, 56, v, (-150 + 300 * v / 10) * DEG); knobWearOverlay(fc, S / 2, S / 2, 56, st.knobWear, 5); fc.restore();
+      }
+      return fs;
+    }
+    var full = S * q, strip = dial(full), px = strip.getContext('2d').getImageData(0, 0, strip.width, strip.height), reach = 0;
+    for (var y = 0; y < full; y++) for (var x2 = 0; x2 < strip.width; x2++) if (px.data[(y * strip.width + x2) * 4 + 3]) reach = Math.max(reach, Math.abs(x2 % full - full / 2 + 0.5) + 0.5, Math.abs(y - full / 2 + 0.5) + 0.5);
+    var need = Math.min(full, Math.ceil(2 * reach / 4) * 4), cut = document.createElement('canvas'); cut.width = need * N; cut.height = need;
+    for (var j = 0; j < N; j++) cut.getContext('2d').drawImage(strip, j * full + (full - need) / 2, (full - need) / 2, need, need, j * need, 0, need, need);
+    prep();
+    out.dial = cut.toDataURL('image/png');
+    // header colours
+    var fi = lum(st.frame.color) < 0.3 ? '#dfe5ee' : '#2a2f38'; if (st.ink !== 'auto') fi = st.ink;
+    var d2 = Object.create(d); d2.ink = fi; d2.dim = mix(fi, st.frame.color, 0.45); d2.dark = lum(st.frame.color) < 0.3; d2.panel = st.frame.color; d2.edge = mix(st.frame.color, fi, 0.25);
+    function sprite(w, h, fn) { var c2 = document.createElement('canvas'); c2.width = w * q; c2.height = h * q; var x = c2.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); fn(x); return c2.toDataURL('image/png'); }
+    var M = 10, KEYS = [['tap', 'TAP', 40, 20, 10, d], ['sync', 'SYNC', 40, 20, 10, d], ['swap', 'A↔B', 60, 26, 13, d], ['copy', 'A→B', 60, 26, 13, d], ['dotted', '♪.', 60, 26, 13, d], ['golden', 'φ', 60, 26, 13, d],
+      ['prev', '◀', 24, 28, 9, d2], ['next', '▶', 24, 28, 9, d2], ['save', 'SAVE', 40, 28, 10, d2], ['load', 'LOAD', 40, 28, 10, d2]];
+    KEYS.forEach(function (k) { [false, true].forEach(function (on) { out['key_' + k[0] + (on ? '_on' : '_off')] = sprite(k[2] + 2 * M, k[3] + 2 * M, function (x) { btn(x, k[5], M, M, k[2], k[3], k[1], on, k[4]); }); }); });
+    var LM = 26;
+    [false, true].forEach(function (on) { out[on ? 'lamp_on' : 'lamp_off'] = sprite(2 * LM, 2 * LM, function (x) { ledDot(x, d, LM, LM, on); }); });
+    out.thumb_panel = sprite(64, 52, function (x) { thumb(x, d, 32, 26); }); out.thumb_header = sprite(64, 52, function (x) { thumb(x, d2, 32, 26); });
+    out.meter = sprite(5 * 14, 66, function (x) { for (var n = 0; n < 5; n++) { x.save(); x.beginPath(); x.rect(n * 14, 0, 14, 66); x.clip(); meter(x, d, n * 14, 0, n); x.restore(); } });
+    PV.keys = svPV.keys; PV.lit = svPV.lit; DPR = sdpr; BK = false;
+    return out;
+  }
+  window.__bake = bakeSkin; window.__validate = function (o) { return validate(o); };
+
+  // ---------- UI ----------
+  var prev = $('preview'), knobCanvases = [], knobCards = [], lookCanvases = [], pos = 6.5;
+  function applyEdit(fn) { fn(cur()); }
+  function addSw(host, list, onPick, key) { list.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.title = it[0]; b.dataset.v = it[1]; b.setAttribute('aria-label', it[0]); b.style.background = it[1] === 'auto' ? 'linear-gradient(135deg,#ece8dc 50%,#1d1d20 50%)' : it[1]; b.addEventListener('click', function () { onPick(it[1]); }); host.appendChild(b); }); }
+  addSw($('swColor'), COLORS, function (v) { applyEdit(function (t) { t.color = v; }); ST.name = ''; changed(); });
+  addSw($('swAccent'), ACCS, function (v) { ST.accent = v; ST.name = ''; changed(true); });
+  addSw($('swInk'), INKLIST, function (v) { ST.ink = v; ST.name = ''; changed(true); });
+  addSw($('centerSw'), CENTERS, function (v) { ST.center = v; ST.name = ''; changed(true); });
+  $('pkColor').addEventListener('input', function () { var v = this.value; applyEdit(function (t) { t.color = v; }); ST.name = ''; changed(); });
+  $('pkAccent').addEventListener('input', function () { ST.accent = this.value; ST.name = ''; changed(true); });
+  $('pkInk').addEventListener('input', function () { ST.ink = this.value; ST.name = ''; changed(true); });
+  function segs(host, items, onPick) { items.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.dataset.v = it[0]; b.textContent = it[1]; b.addEventListener('click', function () { onPick(it[0]); }); host.appendChild(b); }); }
+  segs($('segTarget'), [['panel', 'Panels'], ['frame', 'Frame']], function (v) { TARGET = v; changed(); });
+  segs($('segSmooth'), SMOOTH.map(function (k) { return [k, FIN_NAME[k]]; }), function (v) { applyEdit(function (t) { t.finish = v; }); ST.name = ''; changed(); });
+  segs($('segMat'), MATERIAL.map(function (k) { return [k, FIN_NAME[k]]; }), function (v) { applyEdit(function (t) { t.finish = v; }); ST.name = ''; changed(); });
+  segs($('segScrews'), [['none', 'None'], ['plates', 'Plates'], ['frame', 'Frame'], ['all', 'Plates & frame']], function (v) { ST.screws = v; ST.name = ''; changed(); });
+  segs($('segLed'), [['theme', 'Theme colour'], ['red', 'Red']], function (v) { ST.led = v; ST.name = ''; changed(); });
+  segs($('segRoute'), [['theme', 'Theme colour'], ['black', 'Black'], ['white', 'White']], function (v) { ST.route = v; ST.name = ''; changed(); });
+  segs($('segThumb'), [['grip', 'Grip'], ['pill', 'Pill'], ['square', 'Square']], function (v) { ST.thumb = v; ST.name = ''; changed(); });
+  segs($('segBox'), [['dark', 'Boxed'], ['outline', 'Outline'], ['plain', 'No box']], function (v) { ST.box = v; ST.name = ''; changed(); });
+  segs($('segFont'), [['inter', 'Inter'], ['grotesk', 'Space Grotesk'], ['system', 'System']], function (v) { ST.font = v; ST.name = ''; changed(); });
+  segs($('segScale'), [['numbers', 'Numbers'], ['ticks', 'Ticks'], ['stripes', 'Stripes'], ['led', 'LED ring'], ['neon', 'Neon']], function (v) { ST.scale = v; ST.name = ''; changed(true); });
+  segs($('segPlastic'), ['black', 'ivory', 'alu', 'lit'].map(function (k) { return [k, BTNS[k].replace('Plastic ', '')]; }), function (v) { ST.btn = v; ST.name = ''; changed(); });
+  segs($('segFlatBtn'), ['flat', 'outline', 'glass', 'lamp'].map(function (k) { return [k, BTNS[k]]; }), function (v) { ST.btn = v; ST.name = ''; changed(); });
+  segs($('segKeys'), [['0', 'Unpressed'], ['1', 'Pressed']], function (v) { PV.keys = v === '1'; changed(); });
+  segs($('segTop'), [['routing', 'Routing on top'], ['dynamics', 'Dynamics on top']], function (v) { PV.top = v; changed(); });
+  segs($('segEdit'), [['0', 'Vintage'], ['1', 'Modern']], function (v) { SK[ST.character] = ST; ST = SK[+v ? 'modern' : 'vintage']; PV.modern = +v; changed(true); });
+  RNL.forEach(function (n, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = n; b.dataset.i = i; b.addEventListener('click', function () { PV.route = i; changed(); }); $('routeChips').appendChild(b); });
+  WEAR_PRESETS.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = p.name; b.dataset.id = p.id; b.addEventListener('click', function () { applyEdit(function (t) { t.wear = wp(p.id); }); ST.name = ''; changed(); }); $('condChips').appendChild(b); });
+  KNOB_PRESETS.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = p.name; b.dataset.id = p.id; b.addEventListener('click', function () { ST.knobWear = kp(p.id); ST.name = ''; changed(true); }); $('knobChips').appendChild(b); });
+  WK.forEach(function (k) { $('w_' + k).addEventListener('input', function () { var v = +this.value / 100; applyEdit(function (t) { t.wear[k] = v; }); ST.name = ''; changed(); }); });
+  KK.forEach(function (k) { $('k_' + k).addEventListener('input', function () { ST.knobWear[k] = +this.value / 100; ST.name = ''; changed(true); }); });
+  [['s_glow', 'glow'], ['s_edge', 'edge'], ['s_radius', 'radius']].forEach(function (p) { $(p[0]).addEventListener('input', function () { ST[p[1]] = +this.value; ST.name = ''; changed(); }); });
+  $('patinaType').addEventListener('change', function () { var v = this.value; applyEdit(function (t) { t.patinaType = v; }); changed(); });
+  $('reroll').addEventListener('click', function () { var v = 1 + Math.floor(Math.random() * 9999); applyEdit(function (t) { t.seed = v; }); changed(); });
+  $('copyToFrame').addEventListener('click', function () { ST.frame = clone(ST.panel); changed(); });
+  $('matchKnob').addEventListener('click', function () { var w = ST.panel.wear, cl = function (x) { return Math.max(0, Math.min(1, x)); }; ST.knobWear = { dirt: cl(w.smudge * 0.6 + w.oxid * 0.4), scuff: cl(w.scratches * 0.8 + w.damage * 0.3), grease: cl(w.smudge), edge: cl(w.edge * 0.7) }; changed(true); });
+  $('red10').addEventListener('change', function () { ST.red10 = this.checked; changed(true); });
+  $('bevel').addEventListener('change', function () { ST.bevel = this.checked; changed(); });
+  $('border').addEventListener('change', function () { ST.border = this.checked; changed(); });
+  $('ledsOn').addEventListener('change', function () { PV.lit = this.checked; changed(); });
+  $('pos').addEventListener('input', function () { pos = +this.value; $('posOut').textContent = pos.toFixed(1); drawKnobs(); });
+  KNOBS.forEach(function (k) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'card knob-card'; b.setAttribute('role', 'radio');
+    var cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+    var cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = '<b>' + k.id + '</b><span>' + k.name + '</span>';
+    b.appendChild(cv); b.appendChild(cap); $('knobGrid').appendChild(b); b.title = k.name + ': ' + k.note;
+    b.addEventListener('click', function () { ST.knob = k.id; ST.name = ''; changed(true); }); knobCanvases.push(cv); knobCards.push(b);
+  });
+  LOOKS.forEach(function (l) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'card';
+    var cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+    var cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = '<span>' + l.name + '</span><small>' + l.note + '</small>';
+    b.appendChild(cv); b.appendChild(cap); $(l.character === 'vintage' ? 'lookGridV' : 'lookGrid').appendChild(b); b.title = l.name + ': ' + l.note;
+    b.addEventListener('click', function () { applyLook(l); });
+    lookCanvases.push(cv);
+  });
+  function applyLook(l) { SK[ST.character] = ST; ST = validate(l); ST.name = l.name; PV.modern = ST.character === 'vintage' ? 0 : 1; changed(true); }
+  // Random: a coherent look built from the option lists, retried until text, dim text and accent are readable
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function randomLook(ch) {
+    var vin = ch === 'vintage', DARKC = COLORS.filter(function (c) { return lum(c[1]) < 0.3; }), LIGHTC = COLORS.filter(function (c) { return lum(c[1]) >= 0.3; });
+    var wears = vin ? ['pristine', 'slight', 'slight', 'worn'] : ['pristine'], fins = vin ? MATERIAL : SMOOTH.concat(MATERIAL);
+    for (var n = 0; n < 60; n++) {
+      var light = Math.random() < (vin ? 0.25 : 0.2), pc = pick(light ? LIGHTC : DARKC)[1], fc = Math.random() < 0.5 ? pc : pick(Math.random() < 0.7 ? DARKC : COLORS)[1];
+      var fin = pick(fins), t = look(ch, 'Random ' + (vin ? 'vintage' : 'modern'), '', surf(pick(fins), fc, pick(wears), { seed: 1 + Math.floor(Math.random() * 99998) }), surf(fin, pc, pick(wears), { seed: 1 + Math.floor(Math.random() * 99998) }), {});
+      t.accent = pick(ACCS)[1]; t.knob = vin ? pick(['K1', 'K2', 'K4', 'K12', 'K13', 'K15', 'K3', 'K7', 'K10']) : pick(KNOBS).id; t.scale = pick(['numbers', 'ticks', 'stripes', 'led', 'neon']);
+      t.center = pick(CENTERS)[1]; t.btn = vin ? pick(['black', 'ivory', 'alu']) : pick(Object.keys(BTNS)); t.thumb = pick(['grip', 'pill', 'square']); t.box = pick(['dark', 'outline', 'plain']);
+      t.font = pick(['inter', 'grotesk', 'system']); t.radius = vin ? 2 + Math.floor(Math.random() * 7) : 2 + Math.floor(Math.random() * 13); t.glow = vin ? 10 + Math.floor(Math.random() * 40) : 25 + Math.floor(Math.random() * 70);
+      t.edge = 25 + Math.floor(Math.random() * 60); t.screws = pick(vin ? ['all', 'all', 'plates', 'frame'] : ['none', 'none', 'plates', 'frame', 'all']); t.border = vin ? Math.random() < 0.7 : Math.random() < 0.25;
+      t.knobWear = kp(vin ? pick(['clean', 'used', 'used', 'worn']) : 'clean'); t.led = vin ? (Math.random() < 0.6 ? 'red' : 'theme') : (Math.random() < 0.8 ? 'theme' : 'red'); t.route = pick(['theme', 'theme', 'theme', 'white', 'black']); t.name = '';
+      var d = derive(t);
+      if (contrast(d.ink, t.panel.color) >= 4.5 && contrast(d.dim, t.panel.color) >= 2.6 && contrast(t.accent, t.panel.color) >= 3 && contrast(t.accent, t.frame.color) >= 2.2) return t;
+    }
+    return clone(vin ? VINTAGE[0] : MODERN[0]);
+  }
+  $('randModern').addEventListener('click', function () { var t = randomLook('modern'); SK[ST.character] = ST; ST = validate(t); ST.name = 'Random modern'; PV.modern = 1; changed(true); });
+  $('randVintage').addEventListener('click', function () { var t = randomLook('vintage'); SK[ST.character] = ST; ST = validate(t); ST.name = 'Random vintage'; PV.modern = 0; changed(true); });
+  function drawKnobs() {
+    var Sz = 160, d = derive(ST); setAccent(ST.accent); setScale(ST.scale); setCenter(ST.center); setRed10(ST.red10); setInkDark(!d.dark); var sd = DPR; DPR = BASE_DPR;
+    KNOBS.forEach(function (k, i) {
+      var cv = knobCanvases[i]; cv.width = Sz * DPR; cv.height = Sz * DPR; var c = cv.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+      c.fillStyle = d.panel; c.fillRect(0, 0, Sz, Sz); k.draw(c, Sz / 2, Sz / 2, Sz, pos, (-150 + 300 * pos / 10) * DEG); knobWearOverlay(c, Sz / 2, Sz / 2, Sz, ST.knobWear, i + 3);
+    });
+    DPR = sd;
+  }
+  var thumbJob = 0;
+  function drawLooks() { var job = ++thumbJob, i = 0; (function step() { if (job !== thumbJob || i >= LOOKS.length) return; var sv = PV.modern; PV.modern = LOOKS[i].character === 'vintage' ? 0 : 1; paintScene(lookCanvases[i], validate(LOOKS[i]), 0.3, true); PV.modern = sv; i++; setTimeout(step, 10); })(); }
+  function colorName(hex) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i][1].toLowerCase() === hex.toLowerCase()) return COLORS[i][0]; return hex; }
+  function accName(hex) { for (var i = 0; i < ACCS.length; i++) if (ACCS[i][1].toLowerCase() === hex.toLowerCase()) return ACCS[i][0]; return hex; }
+  function drawPreview() { paintScene(prev, ST, BASE_DPR, false); }
+  function setPressed(host, test) { Array.prototype.forEach.call(host.children, function (b) { b.setAttribute('aria-pressed', test(b) ? 'true' : 'false'); }); }
+  function sameW(a, b) { return Object.keys(a).every(function (k) { return Math.abs(a[k] - b[k]) < 0.005; }); }
+  function condName(w) { for (var i = 0; i < WEAR_PRESETS.length; i++) if (sameW(w, WEAR_PRESETS[i].w)) return WEAR_PRESETS[i].name; return 'Custom'; }
+  function knobCondName() { for (var i = 0; i < KNOB_PRESETS.length; i++) if (sameW(ST.knobWear, KNOB_PRESETS[i].w)) return KNOB_PRESETS[i].name; return 'Custom'; }
+  function sync() {
+    var T = cur();
+    setPressed($('segTarget'), function (b) { return b.dataset.v === TARGET; });
+    $('targetTitle').textContent = TARGET === 'panel' ? 'Panels (the four plates)' : 'Frame (behind the plates)';
+    setPressed($('segSmooth'), function (b) { return b.dataset.v === T.finish; }); setPressed($('segMat'), function (b) { return b.dataset.v === T.finish; });
+    $('finishHint').textContent = FIN_HINT[T.finish];
+    setPressed($('swColor'), function (b) { return b.dataset.v.toLowerCase() === T.color.toLowerCase(); }); $('pkColor').value = T.color;
+    setPressed($('swAccent'), function (b) { return b.dataset.v.toLowerCase() === ST.accent.toLowerCase(); }); $('pkAccent').value = ST.accent;
+    setPressed($('swInk'), function (b) { return b.dataset.v.toLowerCase() === ST.ink.toLowerCase(); }); if (ST.ink !== 'auto') $('pkInk').value = ST.ink;
+    setPressed($('centerSw'), function (b) { return b.dataset.v.toLowerCase() === ST.center.toLowerCase(); });
+    setPressed($('condChips'), function (b) { return sameW(T.wear, wp(b.dataset.id)); }); setPressed($('knobChips'), function (b) { return sameW(ST.knobWear, kp(b.dataset.id)); });
+    WK.forEach(function (k) { var el = $('w_' + k); el.value = Math.round(T.wear[k] * 100); el.parentNode.querySelector('output').textContent = el.value; });
+    KK.forEach(function (k) { var el = $('k_' + k); el.value = Math.round(ST.knobWear[k] * 100); el.parentNode.querySelector('output').textContent = el.value; });
+    $('patinaType').value = T.patinaType;
+    setPressed($('segScrews'), function (b) { return b.dataset.v === ST.screws; }); setPressed($('segLed'), function (b) { return b.dataset.v === ST.led; }); setPressed($('segRoute'), function (b) { return b.dataset.v === ST.route; }); setPressed($('segThumb'), function (b) { return b.dataset.v === ST.thumb; }); setPressed($('segBox'), function (b) { return b.dataset.v === ST.box; });
+    setPressed($('segFont'), function (b) { return b.dataset.v === ST.font; }); setPressed($('segScale'), function (b) { return b.dataset.v === ST.scale; });
+    setPressed($('segPlastic'), function (b) { return b.dataset.v === ST.btn; }); setPressed($('segFlatBtn'), function (b) { return b.dataset.v === ST.btn; });
+    setPressed($('segKeys'), function (b) { return (b.dataset.v === '1') === PV.keys; }); setPressed($('segTop'), function (b) { return b.dataset.v === PV.top; }); setPressed($('segEdit'), function (b) { return +b.dataset.v === PV.modern; });
+    Array.prototype.forEach.call($('routeChips').children, function (b) { b.setAttribute('aria-pressed', +b.dataset.i === PV.route ? 'true' : 'false'); });
+    [['s_glow', 'glow'], ['s_edge', 'edge'], ['s_radius', 'radius']].forEach(function (p) { var el = $(p[0]); el.value = ST[p[1]]; el.parentNode.querySelector('output').textContent = ST[p[1]]; });
+    $('red10').checked = ST.red10; $('bevel').checked = ST.bevel; $('border').checked = ST.border; $('ledsOn').checked = PV.lit;
+    knobCards.forEach(function (b, i) { b.setAttribute('aria-checked', KNOBS[i].id === ST.knob ? 'true' : 'false'); });
+    var d = derive(ST);
+    $('pickL').textContent = ST.name || 'Custom'; $('pickK').textContent = knobById(ST.knob).name; $('pickDot').style.background = ST.panel.color; $('pickP').textContent = FIN_NAME[ST.panel.finish] + ', ' + colorName(ST.panel.color);
+    $('pickC').textContent = condName(ST.panel.wear); $('pickAcc').style.background = ST.accent; $('pickA').textContent = accName(ST.accent);
+    var rows = [['Text on panel', contrast(d.ink, ST.panel.color), 4.5], ['Dim text on panel', contrast(d.dim, ST.panel.color), 3], ['Accent on panel', contrast(ST.accent, ST.panel.color), 3], ['Accent on frame', contrast(ST.accent, ST.frame.color), 3]];
+    $('contrast').innerHTML = rows.map(function (r) { return r[0] + ': <strong>' + r[1].toFixed(1) + ' : 1</strong> ' + (r[1] >= r[2] ? 'ok' : '— low') + '<br>'; }).join('');
+    $('themeText').value = themeText();
+  }
+  function surfDesc(T) { var w = T.wear, pc = function (x) { return Math.round(x * 100) + '%'; }; return FIN_NAME[T.finish] + ', ' + T.color + ' (' + colorName(T.color) + '), condition ' + condName(w) + ' (scratches ' + pc(w.scratches) + ', edge wear ' + pc(w.edge) + ', smudges ' + pc(w.smudge) + ', oxidation ' + pc(w.oxid) + ', patina ' + pc(w.patina) + ' ' + T.patinaType + ', damage ' + pc(w.damage) + '), wear seed ' + T.seed; }
+  var LASTO = {};
+  function themeTextOne() {
+    var k = knobById(ST.knob), kw = ST.knobWear, pc = function (x) { return Math.round(x * 100) + '%'; }, d = derive(ST);
+    var o = { character: ST.character === 'vintage' ? 'Vintage' : 'Modern', look: ST.name || 'Custom', frame: ST.frame, panel: ST.panel, accent: ST.accent, text: ST.ink, panelStyle: ST.panel.finish, cornerRadius: ST.radius, glow_pct: ST.glow, outline_pct: ST.edge, font: FONT_NAME[ST.font], buttons: ST.btn, switch_thumb: ST.thumb, value_boxes: ST.box, screws: ST.screws, plate_bevel: ST.bevel, printed_border: ST.border, lamp_colour: ST.led === 'red' ? '#ff2a1f (red)' : 'theme accent', routing_diagram_colour: ST.route === 'theme' ? 'theme accent' : ST.route, knob: ST.knob, knob_scale: ST.scale, red_10: ST.red10, knob_centre_cap: ST.center, knob_wear: ST.knobWear, routing_panel_position: PV.top === 'routing' ? 'top right' : 'bottom right' };
+    LASTO[ST.character] = o;
+    return 'LOOK: ' + o.look + '\nFrame: ' + surfDesc(ST.frame) + '\nPanels: ' + surfDesc(ST.panel) + '\nAccent ' + ST.accent + ' (' + accName(ST.accent) + '), text ' + (ST.ink === 'auto' ? 'automatic (' + d.ink + ')' : ST.ink) + ', dim text ' + d.dim + ', panel outline ' + d.edge + ', value box ' + d.box + '.\n' +
+      'Plates: corner radius ' + ST.radius + ' px, outline ' + ST.edge + ' %, ' + (ST.bevel ? 'inner highlight bevel' : 'no bevel') + ', ' + (ST.border ? 'printed inset border' : 'no inset border') + ', screws: ' + ST.screws + '.\n' +
+      'Lamps (LFO and dynamics): ' + (ST.led === 'red' ? 'red' : 'theme accent') + '. Routing diagram lines: ' + (ST.route === 'theme' ? 'theme accent' : ST.route) + '.\nGlow ' + ST.glow + ' % (lamps, level meter, lit keys and slider thumb).\nTypeface ' + FONT_NAME[ST.font] + '. Value boxes ' + ST.box + '. Buttons: ' + BTNS[ST.btn] + '. Slider and switch thumb: ' + ST.thumb + '. Selected switch positions in the full text colour, others dimmed.\n' +
+      'Knob ' + k.id + ' ' + k.name + ', scale ' + ST.scale + (ST.red10 ? ' with red 10' : '') + ', centre cap ' + ST.center + '. Knob condition ' + knobCondName() + ' (dirt ' + pc(kw.dirt) + ', scuffs ' + pc(kw.scuff) + ', grease ' + pc(kw.grease) + ', worn edges ' + pc(kw.edge) + ').\n' +
+      'Level meter: one continuous 14 px strip, 2 red + 2 green segments, no gaps, glow when lit.\n' +
+      'Settings:\n' + JSON.stringify(o, null, 1);
+  }
+  function themeText() {
+    var cur = ST, out = ['Two skins for DDD-1020. The plugin shows the one that goes with the CHARACTER switch.'];
+    ['vintage', 'modern'].forEach(function (ch) { ST = SK[ch]; out.push('=================== ' + ch.toUpperCase() + ' SKIN ===================\n' + themeTextOne()); });
+    ST = cur; return out.join('\n\n');
+  }
+  function skinJson() {
+    themeText();                                                             // fills LASTO with the settings of both skins
+    ['vintage', 'modern'].forEach(function (ch) { LASTO[ch].images = bakeSkin(SK[ch]); });
+    return JSON.stringify({ format: 3, product: 'DDD-1020', vintage: LASTO.vintage, modern: LASTO.modern }, null, 1);
+  }
+  $('dlBtn').addEventListener('click', function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([skinJson()], { type: 'application/json' })); a.download = 'skin.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); });
+  var pending = false, pendingThumbs = false;
+  function changed(knobsToo) { persist(); sync(); if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; drawPreview(); }); } if (knobsToo) drawKnobs(); schedThumbs(); }
+  function schedThumbs() { if (pendingThumbs) return; pendingThumbs = true; setTimeout(function () { pendingThumbs = false; if (!$('tab-looks').hidden) drawLooks(); }, 80); }
+  $('copyBtn').addEventListener('click', function () {
+    var btn = this, ta = $('themeText'), ok = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy description'; }, 1500); };
+    var fb = function () { showTab('export'); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { btn.textContent = 'Select the text below'; } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, fb); else fb();
+  });
+  function showTab(id) {
+    Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function (b) { var on = b.dataset.tab === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; $('tab-' + b.dataset.tab).hidden = !on; });
+    try { sessionStorage.setItem('ddd1020-tab', id); } catch (e) { }
+    if (id === 'looks') drawLooks(); if (id === 'knobs') drawKnobs();
+  }
+  Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function (b, i, all) {
+    b.addEventListener('click', function () { showTab(b.dataset.tab); });
+    b.addEventListener('keydown', function (ev) { var dd = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (!dd) return; var n = all[(i + dd + all.length) % all.length]; n.focus(); showTab(n.dataset.tab); ev.preventDefault(); });
+  });
+  var t0 = 'surface'; try { t0 = sessionStorage.getItem('ddd1020-tab') || 'surface'; } catch (e) { }
+  sync(); showTab(['surface', 'colours', 'knobs', 'parts', 'looks', 'export'].indexOf(t0) >= 0 ? t0 : 'surface'); drawPreview(); drawKnobs();
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { bgCache = null; drawPreview(); drawKnobs(); if (!$('tab-looks').hidden) drawLooks(); });
+  window.__st = function () { return ST; }; window.__set = function (o) { ST = validate(o); changed(true); }; window.__pv = PV; window.__redraw = function () { changed(); };
+  window.__routeCheck = function () { var cv = document.createElement('canvas'), c = cv.getContext('2d'), d = derive(ST), meas = function (s, px, wt) { return tw(c, d, s, px, wt, 0); }, bad = [], tot = 0, n = TAPN.length;
+    for (var m = 0; m < 4; m++) for (var a = 0; a < n; a++) for (var b = 0; b < n; b++) for (var e = 0; e < n; e++) { tot++; var k = routeConflicts(m, [a, b, e], meas); if (k && bad.length < 12) bad.push([m, a, b, e, k]); }
+    var def = []; for (var m2 = 0; m2 < 4; m2++) def.push(routeConflicts(m2, DEFTAPS[m2], meas)); return { total: tot, defaults: def, firstBad: bad }; };
+})();
+</script>

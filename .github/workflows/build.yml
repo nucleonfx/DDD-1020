@@ -16,14 +16,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Test the audio engine
         run: g++ -std=c++17 -O2 -o engine_test test/engine_test.cpp && ./engine_test
+      - name: Compare the optimised engine with the reference
+        run: g++ -std=c++17 -O2 -o compare_engine test/compare_engine.cpp && ./compare_engine
 
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Configure
         run: cmake -S . -B build -A x64
       - name: Build
@@ -34,7 +36,7 @@ jobs:
           mkdir package
           cp -r build/DDD1020_artefacts/Release/VST3/*.vst3 package/
           cp LICENSE THIRD_PARTY_NOTICES.md docs/INSTALL.txt docs/DDD-1020_Manual.pdf package/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DDD-1020-Windows
           path: package/
@@ -42,7 +44,7 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Configure (Apple silicon and Intel)
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -55,12 +57,12 @@ jobs:
           cp -R build/DDD1020_artefacts/Release/VST3/*.vst3 build/DDD1020_artefacts/Release/AU/*.component package/
           cp LICENSE THIRD_PARTY_NOTICES.md docs/INSTALL.txt docs/DDD-1020_Manual.pdf package/
           cd package && zip -r -y "../DDD-1020-$LABEL-macOS.zip" .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DDD-1020-macOS
           path: "DDD-1020-*-macOS.zip"
 
-  # A tag such as v1.0 also makes a draft release with both downloads. Nobody sees it until you publish it.
+  # A tag such as v1.1 also makes a draft release with both downloads. Nobody sees it until you publish it.
   release:
     if: github.ref_type == 'tag'
     needs: [test, windows, macos]
@@ -68,8 +70,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
         with:
           path: downloads
       - name: Create the draft release

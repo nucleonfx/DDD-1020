@@ -58,7 +58,7 @@ public:
     // ---- presets ----
     static int getNumFactoryPresets() { return (int) delay::factoryPresets().size(); }
     static juce::String getFactoryPresetName (int index) { return juce::String::fromUTF8 (delay::factoryPresets()[(size_t) index].name.c_str()); }
-    void applyFactoryPreset (int index);                       // resets everything, then applies
+    void applyFactoryPreset (int index);                       // resets everything except the Vintage / Modern choice, then applies
     juce::File getUserPresetDir() const;
     juce::Array<juce::File> listUserPresets() const;           // sorted by name
     bool saveUserPreset (const juce::String& name);            // overwrites a preset of the same name
@@ -75,16 +75,18 @@ private:
                            *modInt, *modFreq, *direct, *effect;
     };
     UnitPtrs fetchUnit (const juce::String& prefix);
-    void readUnit (const UnitPtrs& p, delay::UnitParams& u) const;
+    void readUnit (const UnitPtrs& p, delay::UnitParams& u, bool vintage) const;
 
     UnitPtrs pa {}, pb {};
-    std::atomic<float> *pRouting = nullptr, *pTapL = nullptr, *pTapR = nullptr, *pTapC = nullptr, *pModMode = nullptr,
+    std::atomic<float> *pRouting = nullptr, *pTapL = nullptr, *pTapR = nullptr, *pTapC = nullptr, *pModMode = nullptr, *pMode = nullptr,
                        *pRatio = nullptr, *pDuckAmt = nullptr, *pDuckThr = nullptr, *pDuckRel = nullptr;
     delay::Engine engine;
+    int   appliedMode = -1, modeFade = 0;        // Vintage/Modern change: 0 idle, 1 fading out, 2 fading in
+    float modeGain = 1.f, fadeOutStep = 0.01f, fadeInStep = 0.002f;
     std::atomic<double> lastBpm { 120.0 };
     delay::TapTempo taps[2];
     void setParameterPlain (const juce::String& id, float plainValue);
-    void resetParametersToDefault();
+    void resetParametersToDefault (bool keepMode);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DDD1020AudioProcessor)
 };

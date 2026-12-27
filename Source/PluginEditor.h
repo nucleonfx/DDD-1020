@@ -1,7 +1,8 @@
 // PluginEditor.h - front panel of the DDD-1020 (one view, 1192 x 472 design units, resizable). Header-only.
 //
 // Skin.h holds the colours and pictures. This file puts the live parts on top: value text, dial positions, lamp levels, slider
-// labels and the routing diagram. All positions are in design units.
+// labels and the routing diagram. All positions are in design units. Every window has its own skin (it hangs on the window's
+// PanelLookAndFeel), so a Vintage and a Modern window can be open side by side.
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <algorithm>
@@ -11,12 +12,12 @@
 
 namespace ui
 {
-inline juce::Font uiFont (float px, bool bold = false, float tracking = 0.f)
+inline juce::Font uiFont (const Skin& skin, float px, bool bold = false, float tracking = 0.f)
 {
    #if JUCE_WINDOWS
-    const juce::String face = skin().font;
+    const juce::String face = skin.font;
    #else
-    const juce::String face = juce::Font::getDefaultSansSerifFontName();   // Segoe UI is a Windows font
+    const juce::String face = skin.font == "Segoe UI" ? juce::Font::getDefaultSansSerifFontName() : skin.font;   // Segoe UI is a Windows font
    #endif
     return juce::Font (juce::FontOptions (face, px * 1.0f, bold ? juce::Font::bold : juce::Font::plain).withKerningFactor (tracking));
 }
@@ -36,10 +37,13 @@ inline void drawSprite (juce::Graphics& g, const juce::Image& im, float x, float
 class PanelLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    PanelLookAndFeel()
+    Skin skin;
+
+    void setSkin (const Skin& newSkin)
     {
-        const auto& s = skin();
-        setColour (juce::Slider::textBoxTextColourId,       s.ink);
+        skin = newSkin;
+        const auto& s = skin;
+        setColour (juce::Slider::textBoxTextColourId,       s.boxText);
         setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxOutlineColourId,    juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxHighlightColourId,  s.accent.withAlpha (0.4f));
@@ -62,26 +66,29 @@ public:
     juce::Label* createSliderTextBox (juce::Slider& s) override
     {
         auto* l = juce::LookAndFeel_V4::createSliderTextBox (s);
-        l->setFont (uiFont (12.f));
+        l->setFont (uiFont (skin, 12.f));
         l->setJustificationType (juce::Justification::centred);
         l->setBorderSize ({ 0, 0, 0, 0 });
         return l;
     }
 
-    // dial: one frame of the strip, plus the printed numbers, which light up as far as the dial is turned
+    // dial: one frame of the skin's filmstrip, plus the printed numbers, which light up as far as the dial is turned
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float pos,
                            float startAngle, float endAngle, juce::Slider& slider) override
     {
+        if (skin.images == nullptr) return;
+        const auto& strip = skin.images->dial;
         const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) width, (float) height).getCentre();
-        const int px = Images::kDialPixels, frame = juce::jlimit (0, Images::kDialFrames - 1, juce::roundToInt (pos * (float) (Images::kDialFrames - 1)));
+        const int px = strip.getHeight(), last = skin.images->dialFrames() - 1, frame = juce::jlimit (0, last, juce::roundToInt (pos * (float) last));
         const float size = (float) px * 0.5f;
-        drawSprite (g, images().dial.getClippedImage ({ frame * px, 0, px, px }), c.x - size * 0.5f, c.y - size * 0.5f, size, size);
+        drawSprite (g, strip.getClippedImage ({ frame * px, 0, px, px }), c.x - size * 0.5f, c.y - size * 0.5f, size, size);
 
+        if (! skin.dialNumbers) return;
         const auto scale = slider.getProperties()["scale"].toString();
         if (scale.isEmpty()) return;
         const float ro = 26.3f, fs = std::max (7.f, ro * 0.27f);
-        g.setFont (uiFont (fs, false));
-        const juce::Colour lit (0xfff1ecdc);
+        g.setFont (uiFont (skin, fs, false));
+        const auto lit = skin.dark ? juce::Colour (0xfff1ecdc) : juce::Colour (0xff17181b);
         for (auto& item : juce::StringArray::fromTokens (scale, "|", ""))
         {
             const int colon = item.indexOfChar (':');
@@ -95,13 +102,21 @@ public:
 
     // the preset name box is part of the background: only the text is drawn
     void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override {}
-    juce::Font getComboBoxFont (juce::ComboBox&) override { return uiFont (13.f); }
-    void positionComboBoxText (juce::ComboBox& b, juce::Label& l) override { l.setBounds (4, 0, b.getWidth() - 8, b.getHeight()); l.setFont (uiFont (13.f)); }
-    juce::Font getPopupMenuFont() override { return uiFont (13.f); }
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return uiFont (skin, 13.f); }
+    void positionComboBoxText (juce::ComboBox& b, juce::Label& l) override { l.setBounds (4, 0, b.getWidth() - 8, b.getHeight()); l.setFont (uiFont (skin, 13.f)); }
+    juce::Font getPopupMenuFont() override { return uiFont (skin, 13.f); }
 };
 
+// The skin of the window a component is in (plain colours while the component is not in a window yet)
+inline const Skin& skinOf (const juce::Component& c)
+{
+    static const Skin none;
+    const auto* lf = dynamic_cast<const PanelLookAndFeel*> (&c.getLookAndFeel());
+    return lf != nullptr ? lf->skin : none;
+}
+
 //==============================================================================
-// A key: its up / down pictures come from Assets/. The component is the key plus the margin of the sprite; only the key itself
+// A key: its up / down pictures come from the skin. The component is the key plus the margin of the sprite; only the key itself
 // takes clicks.
 class KeyButton : public juce::Button
 {
@@ -110,13 +125,15 @@ public:
 
     void place (int x, int y)
     {
-        const auto& key = images().keys.at (id);
-        kw = key.w; kh = key.h;
+        for (const auto& k : Images::keySizes())
+            if (id == k.id) { kw = k.w; kh = k.h; }
         setBounds (x - margin, y - margin, kw + 2 * margin, kh + 2 * margin);
     }
     void paintButton (juce::Graphics& g, bool, bool down) override
     {
-        const auto& key = images().keys.at (id);
+        const auto& pictures = skinOf (*this).images;
+        if (pictures == nullptr) return;
+        const auto& key = pictures->keys.at (id);
         const bool on = getToggleState() || (momentary && down);
         drawSprite (g, on ? key.on : key.off, 0.f, 0.f);
     }
@@ -161,8 +178,10 @@ public:
     void setLevel (float l) { if (std::fabs (l - level) > 0.02f) { level = l; repaint(); } }
     void paint (juce::Graphics& g) override
     {
-        drawSprite (g, images().lampOff, 0.f, 0.f);
-        if (level > 0.02f) { g.setOpacity (juce::jlimit (0.f, 1.f, level)); drawSprite (g, images().lampOn, 0.f, 0.f); }
+        const auto& pictures = skinOf (*this).images;
+        if (pictures == nullptr) return;
+        drawSprite (g, pictures->lampOff, 0.f, 0.f);
+        if (level > 0.02f) { g.setOpacity (juce::jlimit (0.f, 1.f, level)); drawSprite (g, pictures->lampOn, 0.f, 0.f); }
     }
 private:
     float level = 0.f;
@@ -180,9 +199,11 @@ public:
         for (float t : thresh) if (p >= t) ++k;
         if (k != n) { n = k; repaint(); }
     }
-    void paint (juce::Graphics& g) override 
+    void paint (juce::Graphics& g) override
     {
-        const auto& strip = images().meter;                                      // the five states side by side
+        const auto& pictures = skinOf (*this).images;
+        if (pictures == nullptr) return;
+        const auto& strip = pictures->meter;                                     // the five states side by side
         const int w = strip.getWidth() / 5;
         drawSprite (g, strip.getClippedImage ({ n * w, 0, w, strip.getHeight() }), 0.f, 0.f);
     }
@@ -191,7 +212,7 @@ private:
 };
 
 //==============================================================================
-// A slider with detents (routing, mod mode): the track is in the background; thumb and labels are drawn here.
+// A slider with detents (routing, character, mod mode): the track is in the background; thumb and labels are drawn here.
 class SpriteSlider : public juce::Component
 {
 public:
@@ -219,15 +240,16 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto& col = skin();
+        const auto& col = skinOf (*this);
+        if (col.images == nullptr) return;
         for (size_t i = 0; i < xs.size(); ++i)
         {
             const bool sel = (int) i == cur;
             g.setColour (header ? (sel ? col.headInk : col.headDim) : (sel ? col.ink : col.dim));
-            g.setFont (uiFont (9.f, sel, 0.08f));
+            g.setFont (uiFont (col, 9.f, sel, 0.08f));
             g.drawSingleLineText (labels[(int) i], juce::roundToInt (xs[i] - ox), juce::roundToInt ((below ? yc + 22.f : yc - 17.f) - oy), juce::Justification::horizontallyCentred);
         }
-        const auto& th = header ? images().thumbHeader : images().thumbPanel;
+        const auto& th = header ? col.images->thumbHeader : col.images->thumbPanel;
         if (th.isValid() && cur >= 0 && cur < (int) xs.size())
             drawSprite (g, th, xs[(size_t) cur] - ox - 32.f, yc - oy - 26.f);
     }
@@ -278,8 +300,8 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto& sk = skin();
-        auto colOf = [&] (int k) { return k == 0 ? sk.accent : k == 1 ? sk.routeSoft : k == 2 ? sk.ink : sk.dim; };
+        const auto& sk = skinOf (*this);
+        auto colOf = [&] (int k) { return k == 0 ? sk.route : k == 1 ? sk.routeSoft : k == 2 ? sk.ink : sk.dim; };
         for (auto& it : items)
         {
             if (it.kind == Line)
@@ -305,18 +327,18 @@ public:
             else if (it.kind == Block)
             {
                 const auto r = juce::Rectangle<float> (it.x, it.y - 12.f, 44.f, 24.f);
-                g.setColour (sk.panel.interpolatedWith (juce::Colours::black, 0.35f));
+                g.setColour (sk.dark ? sk.panel.interpolatedWith (juce::Colours::black, 0.35f) : juce::Colours::white);
                 g.fillRoundedRectangle (r, juce::jmin (4.f, sk.radius));
                 g.setColour (sk.edge.interpolatedWith (sk.ink, 0.25f));
                 g.drawRoundedRectangle (r.reduced (0.5f), juce::jmin (4.f, sk.radius), 1.f);
-                g.setColour (sk.ink);
-                g.setFont (uiFont (13.f, true));
+                g.setColour (sk.dark ? sk.ink : juce::Colour (0xff14181f));
+                g.setFont (uiFont (sk, 13.f, true));
                 g.drawSingleLineText (it.s, juce::roundToInt (it.x + 22.f), juce::roundToInt (it.y + 4.5f), juce::Justification::horizontallyCentred);
             }
             else
             {
                 g.setColour (colOf (it.col));
-                g.setFont (uiFont (it.px, it.bold, 0.f));
+                g.setFont (uiFont (sk, it.px, it.bold, 0.f));
                 g.drawSingleLineText (it.s, juce::roundToInt (it.x), juce::roundToInt (it.y), it.align == 1 ? juce::Justification::right : juce::Justification::left);
             }
         }
@@ -327,7 +349,7 @@ public:
         for (auto& it : items)
         {
             if (it.kind != Text || it.tap < 0) continue;
-            const float w = juce::GlyphArrangement::getStringWidth (uiFont (it.px, it.bold), it.s);
+            const float w = juce::GlyphArrangement::getStringWidth (uiFont (skinOf (*this), it.px, it.bold), it.s);
             const float x0 = it.align == 1 ? it.x - w : it.x;
             if (juce::Rectangle<float> (x0 - 3.f, it.y - 12.f, w + 6.f, 16.f).contains (e.position))
             {
@@ -368,7 +390,7 @@ private:
         });
     }
 
-    // the diagram's items: m = routing, tp = taps left / centre / right
+    // geometry of the Skin Designer (routeGeom): m = routing, tp = taps left / centre / right
     static std::vector<Item> geometry (int m, const int* tp)
     {
         std::vector<Item> P;
@@ -470,7 +492,6 @@ public:
         combo.setColour (juce::ComboBox::arrowColourId, juce::Colours::transparentBlack);
         combo.setColour (juce::ComboBox::backgroundColourId, juce::Colours::transparentBlack);
         combo.setColour (juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
-        combo.setColour (juce::ComboBox::textColourId, skin().headInk);
         combo.onChange = [this] { loadId (combo.getSelectedId()); };
         prev.onClick = [this] { step (-1); };
         next.onClick = [this] { step (1); };
@@ -480,7 +501,7 @@ public:
         showCurrent();
     }
 
-    // the keys and the name box: 854..1166 x 22..50 of the window (this component's origin is its top-left)
+    // the keys and the name box: 854..1166 x 27..55 of the window (this component's origin is its top-left)
     void resized() override
     {
         prev.place (0, 0);
@@ -488,6 +509,11 @@ public:
         next.place (200, 0);
         save.place (230, 0);
         load.place (272, 0);
+    }
+    void lookAndFeelChanged() override
+    {
+        const auto& s = skinOf (*this);
+        combo.setColour (juce::ComboBox::textColourId, s.headDark ? s.headInk : juce::Colour (0xff14181f));
     }
 
 private:
@@ -614,45 +640,88 @@ private:
 class InfoButton : public juce::Button
 {
 public:
-    InfoButton() : juce::Button ("info") { setTooltip ("About and controls"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    InfoButton() : juce::Button ("info") { setTooltip ("About, controls and skins"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
-        const auto c = (over || down) ? skin().accent : skin().headDim.interpolatedWith (skin().headInk, 0.35f);
+        const auto& s = skinOf (*this);
+        const auto c = (over || down) ? s.accent : s.headDim.interpolatedWith (s.headInk, 0.35f);
         const auto r = getLocalBounds().toFloat().reduced (1.5f);
         g.setColour (c);
         g.drawEllipse (r, 1.3f);
-        g.setFont (uiFont (r.getHeight() * 0.78f, true));
+        g.setFont (uiFont (s, r.getHeight() * 0.78f, true));
         g.drawText ("i", r.translated (0.f, 0.3f), juce::Justification::centred, false);
     }
 };
 
-// Info overlay: name, version, credit, a short overview of the controls, acknowledgements and licence. Click outside
+// A flat text key for the overlay
+class TextKey : public juce::Button
+{
+public:
+    explicit TextKey (const juce::String& t) : juce::Button (t) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        const auto& s = skinOf (*this);
+        g.setColour (s.boxFill.withAlpha (down ? 1.f : 0.85f));
+        g.fillRoundedRectangle (r, juce::jmin (4.f, s.radius));
+        g.setColour (over ? s.accent : s.edge.interpolatedWith (s.ink, 0.3f));
+        g.drawRoundedRectangle (r, juce::jmin (4.f, s.radius), 1.f);
+        g.setColour (over ? s.accent : s.ink);
+        g.setFont (uiFont (s, 11.f, true, 0.04f));
+        g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
+    }
+};
+
+// Info overlay: name, version, credit, a short overview of the controls, acknowledgements, licence and the skins keys. Click outside
 // the card, the cross or press Esc to close it.
 class InfoOverlay : public juce::Component
 {
 public:
-    static constexpr int kCardW = 780, kCardH = 396;
+    static constexpr int kCardW = 780, kCardH = 436;
 
     InfoOverlay()
     {
         setWantsKeyboardFocus (true);
-        repoLink.setFont (uiFont (11.5f, true), false, juce::Justification::centredLeft);
-        repoLink.setColour (juce::HyperlinkButton::textColourId, skin().accent);
         repoLink.setTooltip ("Opens your web browser");
-        addAndMakeVisible (repoLink);
+        for (juce::Component* c : std::initializer_list<juce::Component*> { &repoLink, &reload, &folder })
+            addAndMakeVisible (c);
+        reload.onClick = [this] { if (onReloadSkins) onReloadSkins(); };
+        folder.onClick = [this] { if (onShowSkinsFolder) onShowSkinsFolder(); };
     }
 
-    void resized() override { repoLink.setBounds (card().getX() + 28, card().getBottom() - 46, 380, 20); }
+    std::function<void()> onReloadSkins, onShowSkinsFolder;
+
+    void setSkinStatus (const SkinSet& skins)
+    {
+        status = "Skin file: " + skins.source;
+        if (skins.note.isNotEmpty()) status << "  (" << skins.note << ")";
+        repaint();
+    }
 
     void show() { setVisible (true); toFront (true); grabKeyboardFocus(); }
     void hide() { setVisible (false); }
 
+    void lookAndFeelChanged() override
+    {
+        const auto& s = skinOf (*this);
+        repoLink.setFont (uiFont (s, 11.5f, true), false, juce::Justification::centredLeft);
+        repoLink.setColour (juce::HyperlinkButton::textColourId, s.accent);
+    }
+
+    void resized() override
+    {
+        const auto c = card();
+        repoLink.setBounds (c.getX() + 28, c.getY() + 356, 400, 20);
+        reload.setBounds (c.getX() + 84, c.getY() + 394, 118, 24);
+        folder.setBounds (c.getX() + 210, c.getY() + 394, 150, 24);
+    }
+
     void paint (juce::Graphics& g) override
     {
-        const auto& s = skin();
+        const auto& s = skinOf (*this);
         g.fillAll (juce::Colours::black.withAlpha (0.6f));
         const auto c = card().toFloat();
-        const auto fill = s.panel.interpolatedWith (juce::Colours::black, 0.3f);
+        const auto fill = s.dark ? s.panel.interpolatedWith (juce::Colours::black, 0.3f) : s.panel.interpolatedWith (juce::Colours::white, 0.6f);
         g.setColour (fill);
         g.fillRoundedRectangle (c, s.radius + 2.f);
         g.setColour (s.edge.interpolatedWith (s.ink, 0.25f));
@@ -663,21 +732,21 @@ public:
 
         // name, version, credit
         g.setColour (s.accent);
-        g.setFont (uiFont (28.f, true));
+        g.setFont (uiFont (s, 28.f, true));
         g.drawText ("DDD-1020", juce::Rectangle<float> (x0, y, 200.f, 32.f), juce::Justification::left, false);
         g.setColour (s.dim);
-        g.setFont (uiFont (11.f, true, 0.3f));
+        g.setFont (uiFont (s, 11.f, true, 0.3f));
         {   // right after the name, as in the header (gap of about a third of the name's height)
-            const float nameW = juce::GlyphArrangement::getStringWidth (uiFont (28.f, true), "DDD-1020");
+            const float nameW = juce::GlyphArrangement::getStringWidth (uiFont (s, 28.f, true), "DDD-1020");
             g.drawText ("DUAL DIGITAL DELAY", juce::Rectangle<float> (x0 + nameW + 10.f, y + 12.f, 260.f, 16.f), juce::Justification::left, false);
         }
-        g.setFont (uiFont (11.f));
+        g.setFont (uiFont (s, 11.f));
         g.drawText ("Version " JucePlugin_VersionString, juce::Rectangle<float> (x0, y + 2.f, w - 24.f, 16.f), juce::Justification::right, false);
         g.drawText ("2026", juce::Rectangle<float> (x0, y + 17.f, w - 24.f, 16.f), juce::Justification::right, false);
         y += 36.f;
         g.setColour (s.ink);
-        g.setFont (uiFont (13.f));
-        g.drawText ("Modelled by Rutger @ NucleonFX", juce::Rectangle<float> (x0, y, w, 18.f), juce::Justification::left, false);
+        g.setFont (uiFont (s, 13.f));
+        g.drawText ("Modelled by Rutger @ Nucleon FX", juce::Rectangle<float> (x0, y, w, 18.f), juce::Justification::left, false);
         y += 28.f;
         rule (g, x0, y, w);
 
@@ -693,21 +762,29 @@ public:
             float& yy = left ? yl : yr;
             yy += item (g, kItems[i][0], kItems[i][1], left ? x0 : x0 + colW + 24.f, yy, colW) + 5.f;
         }
-        y = c.getY() + 262.f;
-        rule (g, x0, y, w);
 
         // acknowledgements and licence
+        y = c.getY() + 266.f;
+        rule (g, x0, y, w);
         y += 10.f;
         heading (g, "ACKNOWLEDGEMENTS AND LICENCE", x0, y);
         juce::AttributedString a;
         a.append ("Inspired by the KORG SDD-1200 Sampling Digital Delay, without any affiliation with or endorsement by KORG Inc. This is not a "
                   "component-for-component simulation of the original, and new features such as Dynamic Delay have been added. "
                   "KORG and SDD-1200 are trademarks of KORG Inc. VST is a registered trademark of Steinberg Media Technologies GmbH.\n"
-                  "Copyright (C) 2026 Rutger Ockhorst (NucleonFX). Free software under the GNU AGPLv3, without any warranty. Made with JUCE.", uiFont (10.5f), s.dim);
+                  "Copyright (C) 2026 Rutger Ockhorst (Nucleon FX). Free software under the GNU AGPLv3, without any warranty. Made with JUCE.", uiFont (s, 10.5f), s.dim);
         a.setWordWrap (juce::AttributedString::byWord);
         juce::TextLayout tl;
         tl.createLayout (a, w);
         tl.draw (g, { x0, y + 18.f, w, tl.getHeight() });
+
+        // skins
+        y = c.getY() + 384.f;
+        rule (g, x0, y, w);
+        heading (g, "SKINS", x0, y + 15.f);
+        g.setColour (s.dim);
+        g.setFont (uiFont (s, 10.5f));
+        g.drawFittedText (status, juce::Rectangle<int> ((int) c.getX() + 374, (int) c.getY() + 392, (int) c.getWidth() - 402, 28), juce::Justification::centredLeft, 2);
 
         // close cross
         const auto x = closeArea().toFloat().reduced (5.f);
@@ -732,7 +809,7 @@ public:
     }
 
 private:
-    static constexpr int kNumItems = 9;
+    static constexpr int kNumItems = 10;
     static constexpr const char* kItems[kNumItems][2] = {
         { "Delay time", "TIME (MS) range \xc3\x97 FACTOR. TAP sets the delay from your taps, SYNC snaps FACTOR to note values." },
         { "Regeneration", "FEEDBACK amount: in phase (CW) or out of phase (CCW). FILTER on the repeats: high cut (CW) or low cut (CCW)." },
@@ -741,29 +818,33 @@ private:
         { "Dynamic Delay", "Turns the echoes down while you play and fades them back in when the input drops below the threshold." },
         { "Routing", "Parallel, Serial, Cross FB or Open FB. Click the L, C or R output in the diagram to choose what it plays." },
         { "Mod Mode", "LFOs A and B run separately, in phase or out of phase." },
+        { "Character", "VINTAGE: characteristic noise, limited bandwidth and a triangle LFO. MODERN: flat frequency response and a sine LFO." },
         { "Keys", "A\xe2\x86\x94" "B swaps the delays, A\xe2\x86\x92" "B copies A to B, dotted-eighth sets B to 1.5 \xc3\x97 A, golden ratio to 1.618 \xc3\x97 A." },
-        { "Window", "Drag the corner to resize." } };
+        { "Window & Skins", "Drag the corner to resize. Custom skins go in the skins folder." } };
 
     juce::Rectangle<int> card() const { return juce::Rectangle<int> (kCardW, kCardH).withCentre (getLocalBounds().getCentre()); }
     juce::Rectangle<int> closeArea() const { const auto c = card(); return { c.getRight() - 34, c.getY() + 10, 24, 24 }; }
 
-    static void rule (juce::Graphics& g, float x, float y, float w)
+    void rule (juce::Graphics& g, float x, float y, float w) const
     {
-        g.setColour (skin().edge.interpolatedWith (skin().ink, 0.1f));
+        const auto& s = skinOf (*this);
+        g.setColour (s.edge.interpolatedWith (s.ink, 0.1f));
         g.fillRect (x, y, w, 1.f);
     }
-    static void heading (juce::Graphics& g, const char* t, float x, float y)
+    void heading (juce::Graphics& g, const char* t, float x, float y) const
     {
-        g.setColour (skin().accent);
-        g.setFont (uiFont (10.5f, true, 0.12f));
+        const auto& s = skinOf (*this);
+        g.setColour (s.accent);
+        g.setFont (uiFont (s, 10.5f, true, 0.12f));
         g.drawText (t, juce::Rectangle<float> (x, y, 400.f, 14.f), juce::Justification::left, false);
     }
     // a bold term followed by its text, wrapped to the column; returns the height used
-    static float item (juce::Graphics& g, const char* term, const char* text, float x, float y, float w)
+    float item (juce::Graphics& g, const char* term, const char* text, float x, float y, float w) const
     {
+        const auto& s = skinOf (*this);
         juce::AttributedString a;
-        a.append (juce::String::fromUTF8 (term) + "  ", uiFont (11.5f, true), skin().ink);
-        a.append (juce::String::fromUTF8 (text), uiFont (11.5f), skin().ink.interpolatedWith (skin().panel, 0.2f));
+        a.append (juce::String::fromUTF8 (term) + "  ", uiFont (s, 11.5f, true), s.ink);
+        a.append (juce::String::fromUTF8 (text), uiFont (s, 11.5f), s.ink.interpolatedWith (s.panel, 0.2f));
         a.setWordWrap (juce::AttributedString::byWord);
         a.setLineSpacing (1.f);
         juce::TextLayout tl;
@@ -772,7 +853,9 @@ private:
         return tl.getHeight();
     }
 
-    juce::HyperlinkButton repoLink { "Source code and licence: github.com/rutgerockhorst/DDD-1020", juce::URL ("https://github.com/rutgerockhorst/DDD-1020") };
+    juce::HyperlinkButton repoLink { "Source code and licence: github.com/nucleonfx/DDD-1020", juce::URL ("https://github.com/nucleonfx/DDD-1020") };
+    TextKey reload { "RELOAD SKINS" }, folder { "OPEN SKINS FOLDER" };
+    juce::String status;
     bool overClose = false;
 };
 
@@ -781,6 +864,7 @@ class Content : public juce::Component
 {
 public:
     static constexpr int kW = 1192, kH = 472;
+    static constexpr float kSwitchY = 41.f;                    // centre line of the header: MOD MODE, CHARACTER and the preset bar
 
     explicit Content (DDD1020AudioProcessor& p)
         : proc (p),
@@ -788,7 +872,8 @@ public:
           swapKey ("swap", true), copyKey ("copy", true), dottedKey ("dotted", false), goldenKey ("golden", false),
           routeDiagram (p.apvts),
           routeSlider (p.apvts, "routing", { 50.25f + 846.f, 126.75f + 846.f, 203.25f + 846.f, 279.75f + 846.f }, 214.f, { "PARALLEL", "SERIAL", "CROSS FB", "OPEN FB" }, true, false),
-          mmSlider (p.apvts, "modmode", { 505.f, 575.f, 645.f }, 36.f, { "SEPARATE", "IN PHASE", "OUT PHASE" }, false, true),
+          modeSlider (p.apvts, "mode", { 719.f, 785.f }, kSwitchY, { "VINTAGE", "MODERN" }, false, true),
+          mmSlider (p.apvts, "modmode", { 505.f, 575.f, 645.f }, kSwitchY, { "SEPARATE", "IN PHASE", "OUT PHASE" }, false, true),
           presetBar (p)
     {
         setLookAndFeel (&lnf);
@@ -879,17 +964,23 @@ public:
         const juce::String dscale[3] = { "0:0|5:50|10:100", juce::String::fromUTF8 ("0:\xE2\x88\x92" "60|5:\xE2\x88\x92" "30|10:0"), "0:20|5:250|10:2k" };
         for (int i = 0; i < 3; ++i) { dyn[i] = std::make_unique<KnobCell> (s, dids[i], dscale[i]); addAndMakeVisible (*dyn[i]); }
         addAndMakeVisible (dynLamp);
-        for (juce::Component* c : std::initializer_list<juce::Component*> { &routeDiagram, &routeSlider, &mmSlider, &presetBar })
+        for (juce::Component* c : std::initializer_list<juce::Component*> { &routeDiagram, &routeSlider, &modeSlider, &mmSlider, &presetBar })
             addAndMakeVisible (c);
 
-        // info: the "i" after the DUAL DIGITAL DELAY print opens the overlay
+        // info: the "i" after the DUAL DIGITAL DELAY print opens the overlay (which also has the skins keys)
         addAndMakeVisible (infoButton);
         infoButton.onClick = [this] { info.show(); };
+        info.onReloadSkins = [this] { reloadSkins(); };
+        info.onShowSkinsFolder = [] { auto d = skinsFolder(); d.createDirectory(); d.revealToUser(); };
+        info.setSkinStatus (skins);
         addChildComponent (info);
-        sendLookAndFeelChange();                               // the controls were made before they had this look
+
+        // last, so that everything above gets the skin
+        modeAtt = std::make_unique<juce::ParameterAttachment> (*s.getParameter ("mode"), [this] (float v) { useSkin (v > 0.5f); });
+        modeAtt->sendInitialUpdate();
     }
 
-    ~Content() override { setLookAndFeel (nullptr); }
+    ~Content() override { modeAtt.reset(); setLookAndFeel (nullptr); }
 
     void updateMeters (const DDD1020AudioProcessor::MeterValues& m)
     {
@@ -899,13 +990,16 @@ public:
         for (auto& u : unit) u.range->updateText();       // the box follows range, factor, Sync, tempo and the ratio keys
     }
 
+    void reloadSkins() { skins = loadSkins (*builtIn); useSkin (modern); info.setSkinStatus (skins); }
+
     void paint (juce::Graphics& g) override
     {
-        drawSprite (g, images().panel, 0.f, 0.f, (float) kW, (float) kH);
+        if (lnf.skin.images != nullptr) drawSprite (g, lnf.skin.images->panel, 0.f, 0.f, (float) kW, (float) kH);
     }
 
     void resized() override
     {
+        const bool top = lnf.skin.routingTop;
         const int y0s[2] = { 64, 266 };
         static const int cx[9] = { 85, 178, 244, 379, 445, 539, 605, 719, 785 };
         for (int u = 0; u < 2; ++u)
@@ -919,7 +1013,7 @@ public:
             (u == 0 ? tapA : tapB).place (16 + 116 + 147, y0s[u] + 85);
             (u == 0 ? syncA : syncB).place (16 + 116 + 147, y0s[u] + 109);
         }
-        const int yr = 64, yd = 266;      // top of the Routing and the Dynamic Delay plate
+        const int yr = top ? 64 : 266, yd = top ? 266 : 64;
         routeDiagram.setBounds (846, yr + 26, RoutingDiagram::kW, RoutingDiagram::kH);
         routeSlider.setYCentre ((float) (yr + 150));
         for (int i = 0; i < 3; ++i) dyn[i]->place (846 + 47 + 66 * i, yd + 107);
@@ -927,10 +1021,9 @@ public:
         const int yc[4] = { 59, 90, 124, 155 };
         KeyButton* ek[4] = { &swapKey, &copyKey, &dottedKey, &goldenKey };
         for (int i = 0; i < 4; ++i) ek[i]->place (1127 - 30, yd + yc[i] - 13);
-        presetBar.setBounds (854, 22, 312, 28);
+        presetBar.setBounds (854, 27, 312, 28);
         infoButton.setBounds (445, 33, 16, 16);                // after the DUAL DIGITAL DELAY print (x 234 .. 433, y 36.5 .. 45.5)
         info.setBounds (getLocalBounds());
-        mmSlider.setYCentre (36.f);
     }
 
 private:
@@ -940,6 +1033,15 @@ private:
         HeadroomMeter meter;
         Lamp lamp;
     };
+
+    void useSkin (bool wantModern)
+    {
+        modern = wantModern;
+        lnf.setSkin (modern ? skins.modern : skins.vintage);
+        sendLookAndFeelChange();
+        resized();
+        repaint();
+    }
 
     // B's time controls follow A while a ratio key is pushed; with Sync on the TAP key does nothing; B's frequency dial does
     // nothing in the In / Out Phase modes (both LFOs are A's).
@@ -955,12 +1057,14 @@ private:
     }
 
     DDD1020AudioProcessor& proc;
-    juce::SharedResourcePointer<Images> loadedImages;   // keeps them in memory while the window is open
+    juce::SharedResourcePointer<BuiltInSkins> builtIn;
+    SkinSet skins { loadSkins (*builtIn) };
     PanelLookAndFeel lnf;
+    bool modern = false;
     UnitCtl unit[2];
     KeyButton tapA, syncA, tapB, syncB, swapKey, copyKey, dottedKey, goldenKey;
     RoutingDiagram routeDiagram;
-    SpriteSlider routeSlider, mmSlider;
+    SpriteSlider routeSlider, modeSlider, mmSlider;
     PresetBar presetBar;
     std::unique_ptr<KnobCell> dyn[3];
     Lamp dynLamp;
@@ -969,7 +1073,7 @@ private:
     bool syncOn[2] = { false, false };
     int ratioVal = 0, modMode = 0;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttA, syncAttB;
-    std::unique_ptr<juce::ParameterAttachment> ratioAtt, syncView[2], modeView;
+    std::unique_ptr<juce::ParameterAttachment> ratioAtt, syncView[2], modeView, modeAtt;
 };
 } // namespace ui
 

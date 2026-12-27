@@ -8,13 +8,13 @@ using ChoiceParam = juce::AudioParameterChoice;
 using BoolParam   = juce::AudioParameterBool;
 using Attr        = juce::AudioParameterFloatAttributes;
 
-// the settings of one delay unit (IDs without their a_ / b_ prefix)
-constexpr const char* kUnitParameters[] = { "level", "range", "factor", "sync", "feedback", "filter", "modint", "modfreq", "direct", "effect" };
-
 float logSkew (float lo, float hi, float centre)
 {
     return std::log (0.5f) / std::log ((centre - lo) / (hi - lo));
 }
+
+// the settings of one delay unit (IDs without their a_ / b_ prefix)
+constexpr const char* kUnitParameters[] = { "level", "range", "factor", "sync", "feedback", "filter", "modint", "modfreq", "direct", "effect" };
 
 // The unit is part of the displayed text (so the dial's value box reads e.g. "128 ms").
 std::function<juce::String (float, int)> withUnit (const juce::String& unit, int decimals)
@@ -71,6 +71,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout DDD1020AudioProcessor::creat
     }
     layout.add (std::make_unique<ChoiceParam> (juce::ParameterID { "modmode", 1 }, "Mod Mode",
                 juce::StringArray { "Separate", "In Phase (A's LFO)", "Out Phase (A's LFO)" }, 0));
+    layout.add (std::make_unique<ChoiceParam> (juce::ParameterID { "mode", 1 }, "Character",
+                juce::StringArray { "Vintage", "Modern" }, 0));
     {
         juce::StringArray names;   // B follows A: Off, dotted eighth (x1.5), golden ratio (x1.618)
         for (auto* n : delay::kRatioNames) names.add (n);
@@ -103,11 +105,12 @@ DDD1020AudioProcessor::DDD1020AudioProcessor()
     pTapR      = apvts.getRawParameterValue ("tapr");
     pTapC      = apvts.getRawParameterValue ("tapc");
     pModMode   = apvts.getRawParameterValue ("modmode");
+    pMode      = apvts.getRawParameterValue ("mode");
     pDuckAmt   = apvts.getRawParameterValue ("duckamt");
     pDuckThr   = apvts.getRawParameterValue ("duckthr");
     pDuckRel   = apvts.getRawParameterValue ("duckrel");
     pRatio     = apvts.getRawParameterValue ("ratio");
-    applyFactoryPreset (delay::startupPresetIndex()); // a fresh instance starts on the "Initial" patch (a saved project overrides it)
+    applyFactoryPreset (delay::startupPresetIndex()); // a fresh instance starts on the "Initial" patch, in Vintage mode (a saved project overrides it)
 }
 
 DDD1020AudioProcessor::UnitPtrs DDD1020AudioProcessor::fetchUnit (const juce::String& id)
@@ -117,13 +120,13 @@ DDD1020AudioProcessor::UnitPtrs DDD1020AudioProcessor::fetchUnit (const juce::St
              g ("modint"), g ("modfreq"), g ("direct"), g ("effect") };
 }
 
-void DDD1020AudioProcessor::readUnit (const UnitPtrs& p, delay::UnitParams& u) const
+void DDD1020AudioProcessor::readUnit (const UnitPtrs& p, delay::UnitParams& u, bool vintage) const
 {
     u.inputGain = delay::levelGain (p.level->load());
-    u.feedback  = delay::feedbackFromDial (p.feedback->load());
+    u.feedback  = delay::feedbackFromDial (p.feedback->load(), vintage);
     u.filter    = p.filter->load() * 0.1f;
     u.modAmount = delay::modAmountFromDial (p.modInt->load());
-    u.modRateHz = delay::modRateFromDial (p.modFreq->load());
+    u.modRateHz = delay::modRateFromDial (p.modFreq->load(), vintage);
     u.direct    = p.direct->load() * 0.1f;
     u.effect    = p.effect->load() * 0.1f;
 }
@@ -177,6 +180,9 @@ bool DDD1020AudioProcessor::setDelayFromText (int unit, const juce::String& text
 void DDD1020AudioProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (sampleRate);
+    fadeOutStep = (float) (1.0 / (0.006 * sampleRate));
+    fadeInStep  = (float) (1.0 / (0.030 * sampleRate));
+    modeGain = 1.f; modeFade = 0; appliedMode = -1;
 }
 
 bool DDD1020AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -202,36 +208,80 @@ void DDD1020AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             if (auto bpm = pos->getBpm())
                 lastBpm.store (*bpm);
 
-    delay::Params p;
-    readUnit (pa, p.a);
-    readUnit (pb, p.b);
+    // Switching Vintage <-> Modern changes the whole signal path at once (gain, clipping, delay interpolation), which can
+    // throw a loud transient when audio is running. So the output fades out (6 ms), the engine is cleared and switched while
+    // silent, and then fades back in (30 ms).
+    const int reqMode = juce::jlimit (0, 1, (int) std::lround (pMode->load()));
+    if (appliedMode < 0) appliedMode = reqMode;
+    auto applyParams = [&] (int mode)
+    {
+        delay::Params p;
+        p.mode = mode;
+        readUnit (pa, p.a, p.mode == delay::Vintage);
+        readUnit (pb, p.b, p.mode == delay::Vintage);
 
-    // delay time = range x factor; with Sync on, the factor dial snaps to a note value inside the range's band.
-    // B can be tied to A by the dotted-eighth / golden-ratio buttons.
-    p.a.delayMs = unitDelayMs (0);
-    p.b.delayMs = unitDelayMs (1);
-    p.routing   = (int) std::lround (pRouting->load());
-    p.modMode   = (int) std::lround (pModMode->load());
-    p.tapL      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapL->load()));
-    p.tapR      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapR->load()));
-    p.tapC      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapC->load()));
-    // the bandwidth follows the memory clock, i.e. delay / range (a ratio-linked B uses its own range selector)
-    p.a.clockFactor = delay::clockFactorFor (p.a.delayMs, juce::jlimit (0, delay::kNumRanges - 1, (int) std::lround (pa.range->load())));
-    p.b.clockFactor = delay::clockFactorFor (p.b.delayMs, juce::jlimit (0, delay::kNumRanges - 1, (int) std::lround (pb.range->load())));
-    p.duckAmount    = pDuckAmt->load() * 0.01f;
-    p.duckThreshDb  = pDuckThr->load();
-    p.duckReleaseMs = pDuckRel->load();
-    engine.setParams (p);
+        // delay time = range x factor; with Sync on, the factor dial snaps to a note value inside the range's band.
+        // B can be tied to A by the dotted-eighth / golden-ratio buttons.
+        p.a.delayMs = unitDelayMs (0);
+        p.b.delayMs = unitDelayMs (1);
+        p.routing   = (int) std::lround (pRouting->load());
+        p.modMode   = (int) std::lround (pModMode->load());
+        p.tapL      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapL->load()));
+        p.tapR      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapR->load()));
+        p.tapC      = juce::jlimit (0, delay::kNumTaps - 1, (int) std::lround (pTapC->load()));
+        // the unit's bandwidth follows its memory clock, i.e. delay / range (a ratio-linked B uses its own range selector)
+        p.a.clockFactor = delay::clockFactorFor (p.a.delayMs, juce::jlimit (0, delay::kNumRanges - 1, (int) std::lround (pa.range->load())));
+        p.b.clockFactor = delay::clockFactorFor (p.b.delayMs, juce::jlimit (0, delay::kNumRanges - 1, (int) std::lround (pb.range->load())));
+        p.duckAmount    = pDuckAmt->load() * 0.01f;
+        p.duckThreshDb  = pDuckThr->load();
+        p.duckReleaseMs = pDuckRel->load();
+        engine.setParams (p);
+    };
+    applyParams (appliedMode);
 
     float* left  = buffer.getWritePointer (0);
     float* right = numOut > 1 ? buffer.getWritePointer (1) : nullptr;
 
-    for (int i = 0; i < numSamples; ++i)
+    if (modeFade == 0 && reqMode == appliedMode)
+    {   // the usual case (no Vintage / Modern change under way): the gain is exactly 1, so the per-sample fade logic is left out
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float inL = left[i];
+            const float inR = right != nullptr ? right[i] : inL;
+            float oL = 0.f, oR = 0.f;
+            engine.process (inL, inR, oL, oR);
+            left[i] = oL;
+            if (right != nullptr) right[i] = oR;
+        }
+    }
+    else for (int i = 0; i < numSamples; ++i)
     {
         const float inL = left[i];
         const float inR = right != nullptr ? right[i] : inL;
         float oL = 0.f, oR = 0.f;
         engine.process (inL, inR, oL, oR);
+
+        if (modeFade == 0 && reqMode != appliedMode)
+            modeFade = 1;                                         // start fading out
+        if (modeFade == 1)
+        {
+            modeGain -= fadeOutStep;
+            if (modeGain <= 0.f)
+            {
+                modeGain = 0.f;
+                appliedMode = reqMode;
+                engine.reset();                                   // no stale echoes from the other character
+                applyParams (appliedMode);
+                modeFade = 2;
+            }
+        }
+        else if (modeFade == 2)
+        {
+            modeGain += fadeInStep;
+            if (modeGain >= 1.f) { modeGain = 1.f; modeFade = 0; }
+        }
+        oL *= modeGain;  oR *= modeGain;
+
         left[i] = oL;
         if (right != nullptr) right[i] = oR;
     }
@@ -312,18 +362,29 @@ void DDD1020AudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void DDD1020AudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary (data, sizeInBytes))
-        if (xml->hasTagName (apvts.state.getType()))
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    const auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+    auto state = juce::ValueTree::fromXml (*xml);
+    if (! state.getChildWithProperty ("id", "mode").isValid())      // saved by version 1.0, which was Vintage only
+    {
+        juce::ValueTree vintage ("PARAM");
+        vintage.setProperty ("id", "mode", nullptr);
+        vintage.setProperty ("value", 0.0, nullptr);
+        state.appendChild (vintage, nullptr);
+    }
+    apvts.replaceState (state);
 }
 
 //==============================================================================
-// Presets. DDD-1020 and MDD-1020 share this file format (the "SDD1200Preset" tag, *.sddpreset), so presets can be exchanged between them.
-void DDD1020AudioProcessor::resetParametersToDefault()
+// Presets. Files are *.sddpreset with the "SDD1200Preset" tag; they do not hold the Vintage / Modern choice.
+void DDD1020AudioProcessor::resetParametersToDefault (bool keepMode)
 {
     for (auto* prm : getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
         {
+            const auto id = r->getParameterID();
+            if (keepMode && id == "mode")
+                continue;                           // for factory presets, the Vintage / Modern choice stays yours
             r->beginChangeGesture();
             r->setValueNotifyingHost (r->getDefaultValue());
             r->endChangeGesture();
@@ -335,7 +396,7 @@ void DDD1020AudioProcessor::applyFactoryPreset (int index)
     const auto& list = delay::factoryPresets();
     if (index < 0 || index >= (int) list.size())
         return;
-    resetParametersToDefault();
+    resetParametersToDefault (true);
     {
         int routing = 0;                              // a routing's usual output taps unless the preset names its own
         for (const auto& v : list[(size_t) index].values)
@@ -344,19 +405,15 @@ void DDD1020AudioProcessor::applyFactoryPreset (int index)
         setParameterPlain ("tapl", (float) l); setParameterPlain ("tapr", (float) r); setParameterPlain ("tapc", (float) c);
     }
     for (const auto& v : list[(size_t) index].values)
-        setParameterPlain (juce::String::fromUTF8 (v.id.c_str()), v.value);
+        if (v.id != "mode")                           // presets load into the active view: they never set Vintage / Modern
+            setParameterPlain (juce::String::fromUTF8 (v.id.c_str()), v.value);
     apvts.state.setProperty ("presetName", juce::String::fromUTF8 (list[(size_t) index].name.c_str()), nullptr);
     for (auto& t : taps) t.reset();
 }
 
-// Windows: %APPDATA%\DDD1020\Presets, macOS: ~/Library/Application Support/DDD1020/Presets
 juce::File DDD1020AudioProcessor::getUserPresetDir() const
 {
-    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
-   #if JUCE_MAC
-    base = base.getChildFile ("Application Support");     // JUCE gives ~/Library here
-   #endif
-    return base.getChildFile ("DDD1020").getChildFile ("Presets");
+    return ui::dataFolder().getChildFile ("Presets");
 }
 
 juce::Array<juce::File> DDD1020AudioProcessor::listUserPresets() const
@@ -380,6 +437,8 @@ bool DDD1020AudioProcessor::saveUserPreset (const juce::String& rawName)
     for (auto* prm : getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
         {
+            if (r->getParameterID() == "mode")
+                continue;                           // presets do not carry the Vintage / Modern choice
             auto* e = root.createNewChildElement ("P");
             e->setAttribute ("id", r->getParameterID());
             e->setAttribute ("value", (double) r->convertFrom0to1 (r->getValue()));
@@ -396,9 +455,9 @@ bool DDD1020AudioProcessor::loadUserPreset (const juce::File& file)
     auto xml = juce::XmlDocument::parse (file);
     if (xml == nullptr || ! xml->hasTagName ("SDD1200Preset"))
         return false;
-    resetParametersToDefault();
+    resetParametersToDefault (true);                // the Vintage / Modern choice stays as it is, whatever an older file says
     for (auto* e : xml->getChildIterator())
-        if (e->hasTagName ("P"))                    // IDs this plugin does not have are ignored
+        if (e->hasTagName ("P") && e->getStringAttribute ("id") != "mode")
             setParameterPlain (e->getStringAttribute ("id"), (float) e->getDoubleAttribute ("value"));
     apvts.state.setProperty ("presetName", xml->getStringAttribute ("name", file.getFileNameWithoutExtension()), nullptr);
     for (auto& t : taps) t.reset();

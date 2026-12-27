@@ -15,4 +15,4 @@ The plugin is not signed or notarised, so macOS blocks it. Run these lines once 
 
 LICENCE AND SOURCE CODE
 Free software under the GNU Affero General Public License, version 3 (see LICENSE), without any warranty.
-Source code of this version: https://github.com/rutgerockhorst/DDD-1020/tree/v1.0
+Source code of this version: https://github.com/nucleonfx/DDD-1020/tree/v1.1

@@ -1,0 +1,38 @@
+{
+ "format": 3,
+ "product": "DDD-1020",
+ "vintage": {
+  "look": "Satin black",
+  "frame": {
+   "color": "#1d1c1b"
+  },
+  "panel": {
+   "color": "#1d1c1b"
+  },
+  "accent": "#ffb02e",
+  "text": "auto",
+  "cornerRadius": 4,
+  "outline_pct": 50,
+  "font": "System (Segoe UI)",
+  "routing_diagram_colour": "theme accent",
+  "knob_scale": "numbers",
+  "routing_panel_position": "top right"
+ },
+ "modern": {
+  "look": "Cyan on navy",
+  "frame": {
+   "color": "#0a1020"
+  },
+  "panel": {
+   "color": "#111b30"
+  },
+  "accent": "#35e0d2",
+  "text": "auto",
+  "cornerRadius": 10,
+  "outline_pct": 50,
+  "font": "Inter",
+  "routing_diagram_colour": "theme accent",
+  "knob_scale": "led",
+  "routing_panel_position": "top right"
+ }
+}

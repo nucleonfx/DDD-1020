@@ -8,7 +8,7 @@
 
 namespace delay
 {
-// ---- Delay time, as on the original (owner's manual p.6-7): the RANGE selector picks 2, 8, 32, 128, 512 or 1024 ms and the
+// ---- Delay time, as on the original (manual p.6-7): the RANGE selector picks 2, 8, 32, 128, 512 or 1024 ms and the
 // FACTOR dial scales it exponentially from x0.25 to x1 (x0.5 exactly in the middle). Delay = range x factor.
 // The plugin stores the dial position x (0..1); factor = 0.25 * 4^x.
 constexpr int kNumRanges = 6;
@@ -91,17 +91,25 @@ inline float ratioDelayMs (float aMs, int choice) { return std::clamp (aMs * rat
 
 // ---- Level knobs (0..10). 0 = off, 7 = unity, then 4 dB per step (1 = -24 dB, 10 = +12 dB).
 inline float levelGain (float v) { return v <= 0.05f ? 0.f : std::pow (10.f, (v - 7.f) * 4.f / 20.f); }
-// ---- Feedback -10..+10 (negative = inverted phase): the measured S-shaped taper (about 0.1 / 0.4 / 0.8 / 1.0 / 1.1 at 2 / 4 / 6 / 8 / 10).
-inline float feedbackFromDial (float v)
+// ---- Feedback -10..+10 (negative = inverted phase). Vintage: the unit's measured S-shaped taper (about 0.1 / 0.4 / 0.8 / 0.97 / 1.1 at
+// 2 / 4 / 6 / 8 / 10). Modern: linear, -110 % ... +110 %.
+inline float feedbackFromDial (float v, bool vintage = true)
 {
     v = std::clamp (v, -10.f, 10.f);
-    return v < 0.f ? -feedbackTaper (-v) : feedbackTaper (v);
+    return vintage ? (v < 0.f ? -feedbackVintage (-v) : feedbackVintage (v)) : v * 0.11f;
 }
 // ---- Modulation. INTENSITY 0..10 -> 0..1 (the window width follows the circuit model in the engine); FREQUENCY 0..10 -> Hz from the unit's
-// LFO circuit model, with a soft ceiling at 8 Hz.
+// LFO circuit model (Vintage has a soft ceiling at 8 Hz, Modern runs on to about 10.1 Hz at the CW end).
 inline float modAmountFromDial (float v) { return std::clamp (v, 0.f, 10.f) * 0.1f; }
-inline float modRateFromDial (float v) { return rateFromFrequency (v); }
-// ---- Delay / range, the memory clock factor the bandwidth follows
+inline float modRateFromDial (float v, bool vintage = true) { return rateFromFrequency (v, vintage); }
+// Presets are written in Hz of the Vintage curve; this finds the dial position (the curve is monotonic).
+inline float modDialFromRate (float hz)
+{
+    float lo = 0.f, hi = 10.f;
+    for (int i = 0; i < 40; ++i) { const float m = 0.5f * (lo + hi); if (rateFromFrequency (m, true) < hz) lo = m; else hi = m; }
+    return 0.5f * (lo + hi);
+}
+// ---- Delay / range, the memory clock factor the Vintage bandwidth follows
 inline float clockFactorFor (float delayMs, int range) { return std::clamp (delayMs / kRangeMs[std::clamp (range, 0, kNumRanges - 1)], 0.25f, 1.f); }
 
 // Tap tempo: averages the last (up to) 4 intervals; a pause of over 2 s starts a new measurement.

@@ -2,6 +2,7 @@
 build*/
 CMakeUserPresets.json
 engine_test
+compare_engine
 *.exe
 *.obj
 *.pdb
